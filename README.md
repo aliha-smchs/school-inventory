@@ -164,6 +164,23 @@ cd /opt/it-inventory && sudo deploy/update.sh
 
 The script backs up, pulls the new code, installs packages, migrates the database and restarts the app. Django 5.2 is a long-term-support release with security fixes until April 2028. Update monthly to pick them up.
 
+### Docker instead
+
+```bash
+cp .env.example .env        # then edit: SECRET_KEY, ALLOWED_HOSTS, SITE_URL (with the port), PORT
+docker compose up -d --build
+docker exec school-inventory python manage.py createsuperuser
+```
+
+The container migrates the database and creates the standard departments on every start. Data (database, uploads, backups) lives in the `inventory-data` volume. Useful commands:
+
+```bash
+docker compose logs -f                                              # logs
+docker exec school-inventory python manage.py backup_db             # backup into the volume (/data/backups)
+docker cp school-inventory:/data/backups ./backups                  # copy backups off the container
+git pull && docker compose up -d --build                            # update
+```
+
 ### Windows server instead
 
 1. Install uv, then run `uv sync --no-dev`.
