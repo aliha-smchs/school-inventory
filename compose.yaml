@@ -1,0 +1,15 @@
+# docker compose up -d --build     (settings come from .env — see .env.example)
+services:
+  inventory:
+    build: .
+    image: school-inventory:latest
+    container_name: school-inventory
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${PORT:-8080}:8000"
+    volumes:
+      - inventory-data:/data   # database, uploaded files, backups
+
+volumes:
+  inventory-data:
