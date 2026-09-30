@@ -149,7 +149,13 @@ def checkout_create(request, pk):
     return render(
         request,
         "circulation/checkout_form.html",
-        {"item": item, "form": form, "selected_person": person, "next": request.GET.get("next", "")},
+        {
+            "item": item,
+            "form": form,
+            "selected_person": person,
+            "selected_people": [person] if person else [],
+            "next": request.GET.get("next", ""),
+        },
     )
 
 

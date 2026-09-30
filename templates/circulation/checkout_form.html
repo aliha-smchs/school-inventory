@@ -21,8 +21,8 @@
              onkeydown="if(event.key==='Enter'){event.preventDefault()}"{% if not selected_person %} autofocus{% endif %}>
     </div>
     <div id="person-results" class="person-results">
-      {% if selected_person %}<label><input type="radio" name="person" value="{{ selected_person.pk }}" checked> {{ selected_person.full_name }}<small>{{ selected_person.get_kind_display }}{% if selected_person.external_id %} · {{ selected_person.external_id }}{% endif %}{% if selected_person.class_group %} · {{ selected_person.class_group }}{% endif %}</small></label>
-      {% else %}<small class="muted">Type to search, or scan a student card.</small>{% endif %}
+      {% if selected_person %}{% include "circulation/_person_results.html" with people=selected_people exact=selected_person %}
+      {% else %}<p class="muted small" style="margin:0.4rem 0">Type to search, or scan a student card.</p>{% endif %}
     </div>
     {% if form.person.errors %}<small class="field-error">{{ form.person.errors|join:" " }}</small>{% endif %}
     <small class="muted" style="display:block;margin-bottom:1rem">Not listed? <a href="{% url 'circulation:person_create' %}" target="_blank">Add a person</a> (opens a new tab), then search again.</small>

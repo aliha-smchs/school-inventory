@@ -435,8 +435,12 @@ aside dl.facts { grid-template-columns: max-content 1fr; gap: 0.6rem 1rem; }
 .timeline ul { margin: 0.25rem 0 0; padding-left: 1rem; font-size: 0.85rem; color: var(--text-2); }
 .timeline ul li { list-style: disc; }
 .person-results { max-height: 17rem; overflow-y: auto; border: 1px solid var(--border-strong); background: var(--input); border-radius: var(--radius-sm); padding: 0.35rem 0.8rem; margin-bottom: 0.4rem; }
-.person-results label { display: block; padding: 0.4rem 0; margin: 0; line-height: 1.35; color: var(--text); }
-.person-results label small { display: block; margin-left: 1.9rem; color: var(--muted); }
+.person-results .person-option { display: flex; align-items: flex-start; gap: 0.7rem; width: 100%; padding: 0.5rem 0.25rem; margin: 0; line-height: 1.35; color: var(--text); cursor: pointer; border-bottom: 1px solid var(--border); }
+.person-results .person-option:last-child { border-bottom: none; }
+.person-results .person-option:hover { background: var(--surface-2); }
+.person-results .person-option input { flex: none; margin: 0.15rem 0 0; }
+.person-results .person-option strong { display: block; font-weight: 500; }
+.person-results .person-option small { display: block; margin: 0.1rem 0 0; color: var(--muted); }
 progress { margin: 0 !important; height: 0.55rem; border-radius: 99px; }
 .progress-row { display: flex; gap: 1rem; align-items: center; }
 .progress-row progress { flex: 1; }

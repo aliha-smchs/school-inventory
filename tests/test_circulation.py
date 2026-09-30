@@ -227,3 +227,12 @@ def test_overdue_queryset(it, staff, helpers):
     checkout_item(item=helpers.item(it, name="c"), by=staff, person=helpers.person("S3"))
     assert list(Checkout.objects.overdue(today)) == [late]
     assert Decimal(late.quantity) == 1
+
+
+def test_checkout_form_preselects_person_from_their_page(client, it, users, helpers):
+    item = helpers.item(it)
+    person = helpers.person("S77", first_name="Dana", last_name="Diaz")
+    client.force_login(users["it_staff"])
+    body = client.get(f"/items/{item.pk}/checkout/", {"person": person.pk}).content.decode()
+    assert f'value="{person.pk}" checked' in body
+    assert "<strong>Dana Diaz</strong>" in body

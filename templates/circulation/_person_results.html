@@ -1,6 +1,6 @@
 {% for p in people %}
-<label><input type="radio" name="person" value="{{ p.pk }}"{% if exact and p.pk == exact.pk %} checked{% endif %}> {{ p.full_name }}
-  <small>{{ p.get_kind_display }}{% if p.external_id %} · {{ p.external_id }}{% endif %}{% if p.class_group %} · {{ p.class_group }}{% endif %}</small></label>
+<label class="person-option"><input type="radio" name="person" value="{{ p.pk }}"{% if exact and p.pk == exact.pk %} checked{% endif %}>
+  <span><strong>{{ p.full_name }}</strong><small>{{ p.get_kind_display }}{% if p.external_id %} · {{ p.external_id }}{% endif %}{% if p.class_group %} · {{ p.class_group }}{% endif %}</small></span></label>
 {% empty %}
-<small class="muted">{% if q %}No one found for “{{ q }}”.{% else %}Type to search, or scan a student card.{% endif %}</small>
+<p class="muted small" style="margin:0.4rem 0">{% if q %}No one found for “{{ q }}”.{% else %}Type to search, or scan a student card.{% endif %}</p>
 {% endfor %}
