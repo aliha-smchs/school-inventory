@@ -82,3 +82,47 @@ def test_demo_seed_is_rerunnable(demo):
     count = Item.objects.count()
     call_command("seed_school", demo=True, force=True, verbosity=0)
     assert Item.objects.count() == count
+
+
+def test_rerunning_seed_keeps_admin_edits():
+    from inventory.models import Category, Location
+
+    call_command("seed_school", verbosity=0)
+    chromebooks = Category.objects.get(name="Chromebooks")
+    chromebooks.default_loan_days = 180
+    chromebooks.custom_fields = [{"key": "colour", "label": "Colour", "type": "text"}]
+    chromebooks.save()
+    reagents = Category.objects.get(name="Chemical reagents")
+    reagents.default_unit = "g"
+    reagents.track_expiry = False
+    reagents.save()
+
+    call_command("seed_school", verbosity=0)
+
+    chromebooks.refresh_from_db()
+    reagents.refresh_from_db()
+    assert chromebooks.default_loan_days == 180
+    assert chromebooks.custom_fields == [{"key": "colour", "label": "Colour", "type": "text"}]
+    assert (reagents.default_unit, reagents.track_expiry) == ("g", False)
+    assert Category.objects.filter(name="Chromebooks").count() == 1
+    assert Location.objects.filter(name="Room 101").count() == 1
+
+
+def test_if_empty_seeds_a_new_database_but_not_again():
+    from accounts.models import Department
+    from inventory.models import Category, Location
+
+    call_command("seed_school", if_empty=True, verbosity=0)
+    assert Department.objects.count() == 6 and Category.objects.exists()
+
+    Category.objects.filter(name="Chromebooks").update(name="Student Chromebooks")
+    Location.objects.filter(name="Room 101").update(name="Rm 101")
+    it = Department.objects.get(code="IT")
+    it.name = "ICT"
+    it.save()
+
+    call_command("seed_school", if_empty=True, verbosity=0)  # what the container runs on every start
+
+    assert not Category.objects.filter(name="Chromebooks").exists()
+    assert not Location.objects.filter(name="Room 101").exists()
+    assert Department.objects.get(code="IT").name == "ICT"

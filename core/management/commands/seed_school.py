@@ -1,5 +1,7 @@
 """
-Create the standard departments, categories and locations (safe to run again).
+Create the standard departments, categories and locations. Running it again only adds
+entries that are missing; it never changes ones that exist, so admins' edits are kept.
+With --if-empty it does nothing once any department exists (used when the container starts).
 With --demo, also add example items, people, loans and users for trying the app out.
 """
 
@@ -331,10 +333,19 @@ class Command(BaseCommand):
         )
         parser.add_argument("--password", help="Password for all demo users (default: random, printed once).")
         parser.add_argument("--force", action="store_true", help="Allow --demo when DEBUG is off.")
+        parser.add_argument(
+            "--if-empty",
+            action="store_true",
+            help="Only create the standard structure when the database has no departments yet.",
+        )
 
-    def handle(self, *args, demo=False, password=None, force=False, **options):
-        with transaction.atomic():
-            departments = self.seed_structure()
+    def handle(self, *args, demo=False, password=None, force=False, if_empty=False, **options):
+        if if_empty and Department.objects.exists():
+            self.stdout.write("Departments already set up; leaving them as they are.")
+            departments = {d.code: d for d in Department.objects.all()}
+        else:
+            with transaction.atomic():
+                departments = self.seed_structure()
         self.stdout.write(
             self.style.SUCCESS(
                 f"{Department.objects.count()} departments, {Category.objects.count()} categories, "
@@ -359,7 +370,8 @@ class Command(BaseCommand):
             departments[code] = dept
         for code, categories in CATEGORIES.items():
             for name, kind, options in categories:
-                Category.objects.update_or_create(
+                # get_or_create, not update_or_create: an existing category belongs to the admins now.
+                Category.objects.get_or_create(
                     department=departments.get(code) if code else None,
                     name=name,
                     defaults={"default_kind": kind, **options},

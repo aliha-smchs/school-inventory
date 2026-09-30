@@ -172,7 +172,7 @@ docker compose up -d --build
 docker exec school-inventory python manage.py createsuperuser
 ```
 
-The container migrates the database and creates the standard departments on every start. Data (database, uploads, backups) lives in the `inventory-data` volume. Useful commands:
+On every start the container applies any database changes (migrations). The standard departments, categories and rooms are created only on the first start, when the database is empty, so later edits by admins are never reset. Data (database, uploads, backups) lives in the `inventory-data` volume. Useful commands:
 
 ```bash
 docker compose logs -f                                              # logs
