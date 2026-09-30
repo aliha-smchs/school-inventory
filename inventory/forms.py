@@ -142,6 +142,10 @@ class ItemForm(forms.ModelForm):
             .select_related("department")
         )
         self.fields["home_location"].queryset = Location.objects.filter(is_active=True)
+        self.fields["department"].empty_label = "Select department"
+        self.fields["home_location"].empty_label = "No fixed location"
+        if "condition" in self.fields:
+            self.fields["condition"].choices = [("", "Select condition"), *Condition.choices]
         self.fields["tag"].required = False
         if self.instance.pk:
             self.fields["tag"].help_text = "Changing a tag means reprinting its label."
@@ -207,7 +211,10 @@ class InitialStockForm(forms.Form):
     lot_number = forms.CharField(label="Lot / batch", required=False, max_length=60)
     expiry_date = forms.DateField(required=False, widget=DateInput())
     location = forms.ModelChoiceField(
-        queryset=Location.objects.filter(is_active=True), required=False, label="Stored in"
+        queryset=Location.objects.filter(is_active=True),
+        required=False,
+        label="Stored in",
+        empty_label="Not specified",
     )
 
     prefix = "stock"
@@ -238,7 +245,10 @@ class ReceiveStockForm(forms.Form):
     lot_number = forms.CharField(label="Lot / batch number", required=False, max_length=60)
     expiry_date = forms.DateField(required=False, widget=DateInput())
     location = forms.ModelChoiceField(
-        queryset=Location.objects.filter(is_active=True), required=False, label="Stored in"
+        queryset=Location.objects.filter(is_active=True),
+        required=False,
+        label="Stored in",
+        empty_label="Not specified",
     )
     unit_cost = forms.DecimalField(required=False, min_value=0, decimal_places=2)
     supplier = forms.CharField(required=False, max_length=150)

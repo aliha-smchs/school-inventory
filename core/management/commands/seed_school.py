@@ -3,8 +3,10 @@ Create the standard departments, categories and locations (safe to run again).
 With --demo, also add example items, people, loans and users for trying the app out.
 """
 
+import calendar
+import random
 import secrets
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -13,10 +15,10 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import Department, Membership, Role, User
-from circulation.models import Person, PersonKind
-from circulation.services import checkout_item
-from inventory.models import Category, Condition, Item, Kind, Location
-from inventory.services import open_maintenance, receive_stock
+from circulation.models import Checkout, Person, PersonKind
+from circulation.services import checkout_item, return_checkout
+from inventory.models import Category, Condition, Item, Kind, Location, StockMovement
+from inventory.services import InventoryError, consume_stock, open_maintenance, receive_stock
 
 A, S, L = Kind.ASSET, Kind.STOCK, Kind.LICENSE
 
@@ -239,6 +241,24 @@ CATEGORIES = {
     ],
 }
 
+# Demo purchase prices per category (in the configured currency).
+PRICES = {
+    "Chromebooks": 14500,
+    "Laptops": 52000,
+    "Projectors & displays": 28000,
+    "Network equipment": 35000,
+    "Microscopes": 18000,
+    "Models & specimens": 9500,
+    "3D printers": 65000,
+    "Laser cutters": 180000,
+    "Pottery wheels & kilns": 42000,
+    "Gym machinery": 95000,
+    "Vehicles": 1850000,
+    "Keys": 250,
+    "Office printers": 38000,
+    "Office equipment": 6500,
+}
+
 LOCATIONS = [
     ("Main Office", "Admin block"),
     ("Library", "Admin block"),
@@ -360,6 +380,7 @@ class Command(BaseCommand):
         }
 
         def asset(dept, category, name, **kw):
+            kw.setdefault("purchase_cost", PRICES.get(category))
             return Item.objects.create(
                 department=d[dept],
                 category=cat[(dept, category)],
@@ -370,13 +391,15 @@ class Command(BaseCommand):
                 **kw,
             )
 
-        def stock(dept, category, name, lots=(), **kw):
+        def stock(dept, category, name, lots=(), cost=None, **kw):
             c = cat[(dept if (dept, category) in cat else None, category)]
             item = Item.objects.create(
                 department=d[dept], category=c, kind=S, name=name, created_by=admin, **kw
             )
             for qty, extra in lots:
-                receive_stock(item=item, by=admin, quantity=qty, note="Demo opening stock", **extra)
+                receive_stock(
+                    item=item, by=admin, quantity=qty, unit_cost=cost, note="Demo opening stock", **extra
+                )
             return item
 
         # IT
@@ -389,7 +412,7 @@ class Command(BaseCommand):
                 manufacturer="Acer",
                 model_number="C934",
                 purchase_date=today - timedelta(days=400),
-                purchase_cost=Decimal("289.00"),
+                purchase_cost=Decimal("14500"),
                 warranty_until=today + timedelta(days=40 if n == 1 else 330),
                 home_location=loc["Library"],
                 specs={"aue_date": "2031-06-01"},
@@ -434,6 +457,7 @@ class Command(BaseCommand):
             "IT",
             "Peripherals & cables",
             "HDMI cable 2 m",
+            cost="180",
             reorder_level=10,
             home_location=loc["Server Room"],
             lots=[(40, {"location": loc["Server Room"]})],
@@ -456,6 +480,7 @@ class Command(BaseCommand):
             "SCI",
             "Chemical reagents",
             "Hydrochloric acid 1 M",
+            cost="0.9",
             unit="mL",
             reorder_level=500,
             home_location=loc["Chemical Store"],
@@ -488,6 +513,7 @@ class Command(BaseCommand):
             "SCI",
             "Chemical reagents",
             "Ethanol 96%",
+            cost="0.6",
             unit="mL",
             reorder_level=250,
             home_location=loc["Chemical Store"],
@@ -515,6 +541,7 @@ class Command(BaseCommand):
             "SCI",
             "Lab equipment",
             "Bunsen burner",
+            cost="850",
             reorder_level=20,
             home_location=loc["Chemistry Lab"],
             lots=[(24, {"location": loc["Chemistry Lab"]})],
@@ -523,6 +550,7 @@ class Command(BaseCommand):
             "SCI",
             "Safety gear",
             "Safety goggles",
+            cost="220",
             reorder_level=30,
             home_location=loc["Chemistry Lab"],
             lots=[(8, {"location": loc["Chemistry Lab"]})],
@@ -551,6 +579,7 @@ class Command(BaseCommand):
             "ART",
             "Art supplies",
             "Acrylic paint set (12 colours)",
+            cost="450",
             reorder_level=15,
             home_location=loc["Art Studio"],
             lots=[(12, {"location": loc["Art Studio"]})],
@@ -559,6 +588,7 @@ class Command(BaseCommand):
             "ART",
             "Textiles",
             "Cotton calico fabric",
+            cost="120",
             unit="m",
             home_location=loc["Art Studio"],
             lots=[(40, {"location": loc["Art Studio"]})],
@@ -569,6 +599,7 @@ class Command(BaseCommand):
             "PE",
             "Uniforms",
             "Basketball jersey (M)",
+            cost="650",
             home_location=loc["Gym"],
             specs={"size": "M", "team": "Varsity"},
             lots=[(20, {"location": loc["Gym"]})],
@@ -577,6 +608,7 @@ class Command(BaseCommand):
             "PE",
             "Balls & small equipment",
             "Football size 5",
+            cost="900",
             reorder_level=10,
             home_location=loc["Field Shed"],
             lots=[(25, {"location": loc["Field Shed"]})],
@@ -592,6 +624,7 @@ class Command(BaseCommand):
             "PE",
             "Mats",
             "Gymnastics mat 2 m",
+            cost="3200",
             home_location=loc["Gym"],
             lots=[(12, {"location": loc["Gym"]})],
         )
@@ -621,6 +654,7 @@ class Command(BaseCommand):
             "FAC",
             "HVAC parts",
             "Air filter 24×24",
+            cost="480",
             reorder_level=10,
             home_location=loc["Maintenance Shed"],
             specs={"part_number": "AF-2424-M8"},
@@ -630,6 +664,7 @@ class Command(BaseCommand):
             "FAC",
             "Furniture",
             "Student chair (blue)",
+            cost="1250",
             home_location=None,
             lots=[(30, {"location": loc["Room 101"]}), (28, {"location": loc["Room 102"]})],
         )
@@ -639,6 +674,7 @@ class Command(BaseCommand):
             "ADM",
             "Textbooks",
             "Biology: Life on Earth (10th ed.)",
+            cost="780",
             home_location=loc["Library"],
             specs={"isbn": "978-0-13-000000-1", "edition": "10th", "subject": "Biology"},
             lots=[(120, {"location": loc["Library"]})],
@@ -687,6 +723,8 @@ class Command(BaseCommand):
             )
         ]
 
+        self.backfill_history(admin, students, staff)
+
         # Loans (one overdue), a seat, a key, a uniform, a repair
         checkout_item(item=chromebooks[0], by=admin, person=students[0], due_on=today + timedelta(days=200))
         late = checkout_item(
@@ -711,6 +749,72 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f"Demo data: {Item.objects.count()} items, {Person.objects.count()} people.")
         )
+
+    def backfill_history(self, admin, students, staff):
+        """Spread the demo over the past year so the dashboard charts have something to show."""
+        rng = random.Random(2026)
+        now = timezone.now()
+        today = timezone.localdate()
+
+        def month_start(months_ago):
+            year, month = today.year, today.month - months_ago
+            while month < 1:
+                year, month = year - 1, month + 12
+            return date(year, month, 1)
+
+        def moment(months_ago):
+            first = month_start(months_ago)
+            last_day = today.day if months_ago == 0 else calendar.monthrange(first.year, first.month)[1]
+            when = datetime.combine(
+                first.replace(day=rng.randint(1, last_day)), time(rng.randint(8, 15), rng.randint(0, 59))
+            )
+            return min(timezone.make_aware(when), now)
+
+        # Items arrive through the year, most of them before the school year starts.
+        stock_used = {"Hydrochloric acid 1 M", "Ethanol 96%", "Cotton calico fabric", "HDMI cable 2 m"}
+        for item in Item.objects.all():
+            months_ago = 11 if item.name in stock_used else rng.choice([11, 10, 9, 7, 6, 4, 2, 1, 1, 0, 0])
+            created = moment(months_ago)
+            Item.objects.filter(pk=item.pk).update(created_at=created)
+            item.movements.update(created_at=created)
+            item.lots.update(received_on=created.date())
+
+        # Returned loans: busy in term time, quiet in the holidays.
+        per_month = {1: 10, 2: 13, 3: 15, 4: 5, 5: 4, 6: 11, 7: 9, 8: 16, 9: 13, 10: 12, 11: 14, 12: 6}
+        people = students * 3 + staff
+        for months_ago in range(11, -1, -1):
+            first = month_start(months_ago)
+            candidates = [
+                i
+                for i in Item.objects.filter(
+                    category__loanable=True,
+                    created_at__lt=timezone.make_aware(datetime.combine(first, time.min)),
+                ).select_related("category")
+                if i.kind == A and i.status == "available" or i.kind == S and i.current_on_hand() >= 2
+            ]
+            for _ in range(per_month[first.month] if candidates else 0):
+                item = rng.choice(candidates)
+                loan = checkout_item(item=item, by=admin, person=rng.choice(people), quantity=1)
+                return_checkout(checkout=loan, by=admin)
+                out = moment(months_ago)
+                back = min(out + timedelta(days=rng.randint(1, 12), hours=rng.randint(0, 5)), now)
+                Checkout.objects.filter(pk=loan.pk).update(checked_out_at=out, returned_at=back)
+                loan.movements.filter(reason="lend").update(created_at=out)
+                loan.movements.filter(reason="return").update(created_at=back)
+
+        # Consumables used in lessons.
+        for item in Item.objects.filter(name__in=stock_used):
+            amount = {"mL": (15, 40), "m": (2, 5)}.get(item.unit, (1, 2))
+            for months_ago in range(10, -1, -1):
+                for _ in range(rng.randint(0, 2)):
+                    try:
+                        moves = consume_stock(
+                            item=item, by=admin, quantity=rng.randint(*amount), note="Lesson"
+                        )
+                    except InventoryError:
+                        break
+                    for mv in moves:
+                        StockMovement.objects.filter(pk=mv.pk).update(created_at=moment(months_ago))
 
     def demo_users(self, d, password):
         specs = [

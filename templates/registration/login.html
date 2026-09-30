@@ -1,17 +1,21 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load ui %}
 {% block title %}Log in{% endblock %}
-{% block content %}
-<article class="narrow" style="margin: 3rem auto; max-width: 26rem;">
-  <header><h1 style="margin:0">{{ SCHOOL_NAME }}</h1><p class="muted" style="margin:0">Inventory — please log in</p></header>
-  <form method="post">{% csrf_token %}
-    {% if form.errors %}<div class="form-errors" role="alert">Wrong username or password.</div>{% endif %}
-    <label for="id_username">Username</label>
-    <input type="text" name="username" id="id_username" autocomplete="username" autocapitalize="none" required autofocus value="{{ form.username.value|default:'' }}">
-    <label for="id_password">Password</label>
-    <input type="password" name="password" id="id_password" autocomplete="current-password" required>
-    <input type="hidden" name="next" value="{{ next }}">
-    <button type="submit">Log in</button>
-  </form>
-  <footer><small class="muted">Forgotten your password? Ask the inventory administrator to reset it.</small></footer>
-</article>
+{% block bare %}
+<main class="login-page">
+  <div class="card login-card">
+    <div class="brand">{% icon "layers" 34 "logo" %}<span>School Inventory</span></div>
+    <h1>Welcome back</h1>
+    <p class="text-2" style="margin-top:0">{{ SCHOOL_NAME }} · please log in</p>
+    <form method="post">{% csrf_token %}
+      {% if form.errors %}<div class="form-errors" role="alert">Wrong username or password.</div>{% endif %}
+      <label for="id_username">Username</label>
+      <input type="text" name="username" id="id_username" autocomplete="username" autocapitalize="none" required autofocus value="{{ form.username.value|default:'' }}">
+      <label for="id_password">Password</label>
+      <input type="password" name="password" id="id_password" autocomplete="current-password" required>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="btn lg block">Log in</button>
+    </form>
+    <p class="muted small" style="margin:1rem 0 0">Forgotten your password? Ask the inventory administrator to reset it.</p>
+  </div>
+</main>
 {% endblock %}

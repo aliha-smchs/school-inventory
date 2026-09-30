@@ -1,0 +1,19 @@
+<div class="donut-wrap">
+  <svg class="chart" viewBox="0 0 120 120" role="img" aria-labelledby="donut-title">
+    <title id="donut-title">Items {{ donut.title|lower }}</title>
+    <circle cx="60" cy="60" r="{{ donut.r }}" fill="none" stroke="var(--surface-2)" stroke-width="{{ donut.stroke }}"/>
+    <g transform="rotate(-90 60 60)">
+      {% for s in donut.slices %}
+      <circle cx="60" cy="60" r="{{ donut.r }}" fill="none" stroke="{{ s.color }}" stroke-width="{{ donut.stroke }}"
+              pathLength="100" stroke-dasharray="{{ s.dash }}" stroke-dashoffset="{{ s.offset }}"
+              data-tip="{{ s.tip|force_escape }}" tabindex="0" aria-label="{{ s.label }}: {{ s.count }} items, {{ s.pct }}%"/>
+      {% endfor %}
+    </g>
+    <text x="60" y="58" text-anchor="middle" class="donut-total">{{ donut.total }}</text>
+    <text x="60" y="73" text-anchor="middle" class="donut-caption">Total items</text>
+  </svg>
+  <ul class="donut-legend">
+    {% for s in donut.slices %}<li><span class="swatch" style="background:{{ s.color }}"></span>{{ s.label }}<span class="pct">{{ s.pct }}%</span></li>
+    {% empty %}<li class="muted">No items yet.</li>{% endfor %}
+  </ul>
+</div>

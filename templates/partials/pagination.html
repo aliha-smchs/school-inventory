@@ -1,6 +1,12 @@
-{% load inventory_tags %}{% if page.paginator.num_pages > 1 %}
-<nav class="pagination" aria-label="Pages">
-  {% if page.has_previous %}<a href="{% querystring_with page=page.previous_page_number %}">← Previous</a>{% endif %}
-  <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} total</span>
-  {% if page.has_next %}<a href="{% querystring_with page=page.next_page_number %}">Next →</a>{% endif %}
-</nav>{% endif %}
+{% load ui inventory_tags %}{% if page.paginator.count %}
+<div class="card-foot">
+  <span>Showing {{ page.start_index }} to {{ page.end_index }} of {{ page.paginator.count }} {{ noun|default:"items" }}</span>
+  {% if page.paginator.num_pages > 1 %}{% page_links page as links %}
+  <nav class="pager" aria-label="Pages">
+    {% if page.has_previous %}<a href="{% querystring_with page=page.previous_page_number %}" aria-label="Previous page">{% icon "chevron-left" 16 %}</a>{% endif %}
+    {% for label, url, current in links %}{% if current %}<span class="current" aria-current="page">{{ label }}</span>{% elif url %}<a href="{{ url }}">{{ label }}</a>{% else %}<span class="gap">{{ label }}</span>{% endif %}{% endfor %}
+    {% if page.has_next %}<a href="{% querystring_with page=page.next_page_number %}" aria-label="Next page">{% icon "chevron-right" 16 %}</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endif %}

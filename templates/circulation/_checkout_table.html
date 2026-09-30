@@ -1,14 +1,14 @@
-{% load inventory_tags %}
-<div class="table-wrap"><table class="striped">
-  <thead><tr><th>Item</th><th>Borrower</th><th>Lent</th><th>Due</th><th>Returned</th><th class="no-print"></th></tr></thead>
+{% load inventory_tags ui %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Item</th><th>Borrower</th><th>Lent</th><th>Due</th><th>Status</th><th class="num no-print">Actions</th></tr></thead>
   <tbody>{% for c in rows %}
     <tr>
-      <td><a href="{{ c.item.get_absolute_url }}">{{ c.item.tag }}</a> {{ c.item.name }}{% if c.item.is_stock %} <span class="muted">× {{ c.quantity|qty }} {{ c.item.unit }}</span>{% endif %}<br><small class="muted">{{ c.item.department.code }}</small></td>
-      <td>{% if c.person %}<a href="{{ c.person.get_absolute_url }}">{{ c.person.full_name }}</a><br><small class="muted">{{ c.person.external_id }}{% if c.person.class_group %} · {{ c.person.class_group }}{% endif %}</small>{% else %}{{ c.location }}{% endif %}</td>
-      <td class="nowrap">{{ c.checked_out_at|date:"j M Y" }}</td>
-      <td class="nowrap{% if c.is_open and c.due_on and c.due_on < today %} text-bad{% endif %}">{{ c.due_on|date:"j M Y"|default:"—" }}</td>
-      <td class="nowrap">{% if c.returned_at %}{{ c.returned_at|date:"j M Y" }}{% else %}<span class="badge info">on loan</span>{% endif %}</td>
-      <td class="no-print">{% if c.is_open %}<a href="{% url 'circulation:checkout_return' c.pk %}?next={{ request.get_full_path|urlencode }}">Return</a>{% endif %}</td>
+      <td><a href="{{ c.item.get_absolute_url }}">{{ c.item.name }}</a><small><span class="mono">{{ c.item.tag }}</span> · {{ c.item.department.code }}{% if c.item.is_stock %} · × {{ c.quantity|qty }} {{ c.item.unit }}{% endif %}</small></td>
+      <td>{% if c.person %}<a href="{{ c.person.get_absolute_url }}">{{ c.person.full_name }}</a><small>{{ c.person.external_id }}{% if c.person.class_group %} · {{ c.person.class_group }}{% endif %}</small>{% else %}{{ c.location }}<small>Room / location</small>{% endif %}</td>
+      <td class="nowrap">{{ c.checked_out_at|date:"M j, Y" }}</td>
+      <td class="nowrap{% if c.is_open and c.due_on and c.due_on < today %} text-bad{% endif %}">{{ c.due_on|date:"M j, Y"|default:"—" }}</td>
+      <td>{% if c.returned_at %}<span class="pill ok">Returned {{ c.returned_at|date:"M j" }}</span>{% elif c.due_on and c.due_on < today %}<span class="pill bad">Overdue</span>{% else %}<span class="pill info">On loan</span>{% endif %}</td>
+      <td class="actions-cell no-print">{% if c.is_open %}<a class="btn secondary" style="padding:0.35rem 0.8rem;font-size:0.82rem" href="{% url 'circulation:checkout_return' c.pk %}?next={{ request.get_full_path|urlencode }}">Return</a>{% endif %}</td>
     </tr>
   {% endfor %}</tbody>
 </table></div>

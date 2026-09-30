@@ -1,14 +1,15 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load ui %}
 {% block title %}Reports{% endblock %}
 {% block content %}
-<h1>Reports</h1>
-<p class="muted">Every report covers only the departments you belong to, and can be downloaded as Excel or CSV.</p>
-<div class="cards">
+<div class="page-head">
+  <div><h1>Inventory reports</h1><p class="sub">Every report covers only your departments, and downloads as Excel or CSV.</p></div>
+</div>
+<div class="report-cards">
   {% for slug, report in reports.items %}
-  <article>
-    <h3><a href="{% url 'reports:detail' slug %}">{{ report.title }}</a></h3>
-    <p class="muted" style="margin:0">{{ report.description }}</p>
-  </article>
+  <a class="card" href="{% url 'reports:detail' slug %}">
+    <span class="item-thumb info">{% icon report.icon 20 %}</span>
+    <span><strong>{{ report.title }}</strong><p>{{ report.description }}</p></span>
+  </a>
   {% endfor %}
 </div>
 {% endblock %}

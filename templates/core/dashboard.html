@@ -1,107 +1,140 @@
-{% extends "base.html" %}{% load inventory_tags humanize %}
+{% extends "base.html" %}{% load inventory_tags ui humanize %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <h1>Dashboard</h1>
-    <p class="sub">{{ today|date:"l j F Y" }}</p>
+    <p class="sub">Welcome back, {{ user.first_name|default:user.username }}! Here's what's happening with your school inventory.</p>
   </div>
-  {% if nav.staff %}<div class="actions"><a href="{% url 'inventory:item_create_choose' %}" role="button">Add item</a></div>{% endif %}
+  <div class="aside">Today, {{ today|date:"F j, Y" }}</div>
 </div>
 
-<form action="{% url 'scan' %}" method="get" role="search" class="scan-hero">
-  <input type="search" name="q" placeholder="Scan a label or student card, or type to search" aria-label="Scan or search" autofocus autocomplete="off">
-  <button type="submit">Find</button>
-</form>
-
 {% if no_departments %}
-<article>
+<div class="card">
   <h2 style="margin-top:0">You're not in a department yet</h2>
-  <p>Ask the inventory administrator to add you to your department. Until then there's nothing to show.</p>
-</article>
+  <p class="text-2" style="margin:0">Ask the inventory administrator to add you to your department. Until then there's nothing to show.</p>
+</div>
 {% endif %}
 
-<section class="cards" aria-label="Departments">
-  {% for card in cards %}{% with c=card.counts d=card.department %}
-  <article>
-    <h3><a href="{% url 'inventory:item_list' %}?department={{ d.pk }}">{{ d.name }}</a></h3>
-    <dl>
-      <dt>Items</dt><dd><a href="{% url 'inventory:item_list' %}?department={{ d.pk }}">{{ c.total|default:0|intcomma }}</a></dd>
-      <dt>On loan</dt><dd><a href="{% url 'circulation:checkout_list' %}?department={{ d.pk }}">{{ c.checked_out|default:0 }}</a></dd>
-      <dt>Overdue</dt><dd>{% if c.overdue %}<a class="text-bad" href="{% url 'circulation:checkout_list' %}?show=overdue&department={{ d.pk }}">{{ c.overdue }}</a>{% else %}0{% endif %}</dd>
-      <dt>Low stock</dt><dd>{% if c.low_stock %}<a class="text-warn" href="{% url 'inventory:item_list' %}?department={{ d.pk }}&flag=low_stock">{{ c.low_stock }}</a>{% else %}0{% endif %}</dd>
-      <dt>Expiring soon</dt><dd>{% if c.expiring %}<a class="text-warn" href="{% url 'reports:detail' 'expiring' %}">{{ c.expiring }}</a>{% else %}0{% endif %}</dd>
-      <dt>Open repairs</dt><dd>{% if c.repairs %}<a href="{% url 'reports:detail' 'repairs' %}">{{ c.repairs }}</a>{% else %}0{% endif %}</dd>
-      <dt>Missing</dt><dd>{% if c.missing %}<a class="text-bad" href="{% url 'inventory:item_list' %}?department={{ d.pk }}&status=missing">{{ c.missing }}</a>{% else %}0{% endif %}</dd>
-    </dl>
-  </article>
-  {% endwith %}{% endfor %}
+<section class="stats" aria-label="Summary">
+  <div class="card stat">
+    {% icon "box" 52 "stat-icon tint-blue" %}
+    <div><div class="label">Total items</div><div class="value">{{ stats.total|intcomma }}</div>
+      <div class="delta {% if stats.added_this_month %}text-ok{% else %}muted{% endif %}">+{{ stats.added_this_month }} this month</div></div>
+  </div>
+  <div class="card stat">
+    {% icon "package-check" 52 "stat-icon tint-indigo" %}
+    <div><div class="label">Available</div><div class="value">{{ stats.available|intcomma }}</div>
+      <div class="delta text-ok">{{ stats.available_pct }}% available</div></div>
+  </div>
+  <a class="card stat" href="{% url 'reports:detail' 'low-stock' %}">
+    {% icon "triangle-alert" 52 "stat-icon tint-amber" %}
+    <div><div class="label">Low stock</div><div class="value">{{ stats.low_stock }}</div>
+      <div class="delta {% if stats.low_stock %}text-bad{% else %}text-ok{% endif %}">{% if stats.low_stock %}Needs attention{% else %}All stocked{% endif %}</div></div>
+  </a>
+  <div class="card stat">
+    {% icon "coins" 52 "stat-icon tint-sky" %}
+    <div><div class="label">Total value</div><div class="value">{{ CURRENCY }}{{ stats.value|floatformat:"0g" }}</div>
+      <div class="delta muted">Across all items</div></div>
+  </div>
 </section>
 
-<section class="panels">
-  {% if overdue %}
-  <article>
-    <h2>Overdue loans</h2>
+<div class="grid-2-1">
+  <section class="card">
+    <div class="card-head">
+      <h2>Inventory overview</h2>
+      <div class="chart-legend">
+        <span><i class="swatch" style="background:{{ bars.series.added }}"></i>Items added</span>
+        <span><i class="swatch" style="background:{{ bars.series.lent }}"></i>Loans</span>
+      </div>
+    </div>
+    {% include "partials/bar_chart.html" %}
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Distribution <small class="muted" style="font-weight:400">{{ donut.title|lower }}</small></h2></div>
+    {% include "partials/donut.html" %}
+  </section>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Recent transactions</h2><a class="more" href="{% url 'activity' %}">View all</a></div>
+    {% if transactions %}
     <div class="table-wrap"><table>
-      <tbody>{% for c in overdue %}
-        <tr><td><a href="{{ c.item.get_absolute_url }}">{{ c.item.tag }}</a><br><small class="muted">{{ c.item.name }}</small></td>
-            <td>{{ c.borrower }}{% if c.person.class_group %}<br><small class="muted">{{ c.person.class_group }}</small>{% endif %}</td>
-            <td class="text-bad nowrap">{{ c.due_on|timesince:today }} late</td></tr>
+      <thead><tr><th>Date</th><th>Item</th><th>Type</th><th class="num">Qty</th><th>User</th></tr></thead>
+      <tbody>{% for e in transactions %}
+        <tr><td class="nowrap">{{ e.when|date:"M j, Y" }}</td>
+          <td><a href="{{ e.item.get_absolute_url }}">{{ e.item.name|truncatechars:28 }}</a></td>
+          <td class="nowrap text-{{ e.tone }}">{{ e.type }}</td>
+          <td class="num">{{ e.quantity|qty }}</td>
+          <td class="nowrap">{{ e.who|who }}</td></tr>
       {% endfor %}</tbody>
     </table></div>
-    <a href="{% url 'circulation:checkout_list' %}?show=overdue">All overdue loans →</a>
-  </article>
-  {% endif %}
-
-  {% if expiring %}
-  <article>
-    <h2>Expired / expiring stock</h2>
+    {% else %}<p class="empty-state">No loans or stock movements yet.</p>{% endif %}
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Low stock items</h2><a class="more" href="{% url 'reports:detail' 'low-stock' %}">View all</a></div>
+    {% if low_stock %}
     <div class="table-wrap"><table>
+      <thead><tr><th>Item</th><th class="num">Qty left</th><th class="num">Min. level</th></tr></thead>
+      <tbody>{% for item in low_stock %}
+        <tr><td><div class="with-thumb"><span class="item-thumb {% if item.on_hand == 0 %}bad{% else %}warn{% endif %}">{% icon "package" 16 %}</span>
+              <span><a href="{{ item.get_absolute_url }}">{{ item.name }}</a><small>{{ item.tag }} · {{ item.department.code }}</small></span></div></td>
+          <td class="num {% if item.on_hand == 0 %}text-bad{% else %}text-warn{% endif %}">{{ item.on_hand|qty }} {{ item.unit }}</td>
+          <td class="num">{{ item.reorder_level|qty }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">{% icon "circle-check" 18 "text-ok" %} Nothing is below its reorder level.</p>{% endif %}
+  </section>
+</div>
+
+{% if overdue or expiring %}
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h2>{% icon "clock-alert" 20 "text-bad" %} Overdue loans</h2><a class="more" href="{% url 'circulation:checkout_list' %}?show=overdue">View all</a></div>
+    {% if overdue %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Item</th><th>Borrower</th><th>Due</th></tr></thead>
+      <tbody>{% for c in overdue %}
+        <tr><td><a href="{{ c.item.get_absolute_url }}">{{ c.item.name|truncatechars:26 }}</a><small>{{ c.item.tag }}</small></td>
+          <td>{{ c.person.full_name|default:c.location }}{% if c.person.class_group %}<small>{{ c.person.class_group }}</small>{% endif %}</td>
+          <td class="nowrap text-bad">{{ c.due_on|date:"M j" }}<small>{{ c.due_on|timesince:today }} late</small></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty-state">{% icon "circle-check" 18 "text-ok" %} No overdue loans.</p>{% endif %}
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>{% icon "hourglass" 20 "text-warn" %} Expired / expiring stock</h2><a class="more" href="{% url 'reports:detail' 'expiring' %}">View all</a></div>
+    {% if expiring %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Item</th><th class="num">Quantity</th><th>Expires</th></tr></thead>
       <tbody>{% for lot in expiring %}{% with days=lot.expiry_date|days_until %}
-        <tr><td><a href="{{ lot.item.get_absolute_url }}">{{ lot.item.name }}</a><br><small class="muted">{{ lot.item.tag }}{% if lot.lot_number %} · lot {{ lot.lot_number }}{% endif %}</small></td>
-            <td class="num nowrap">{{ lot.quantity|qty }} {{ lot.item.unit }}</td>
-            <td class="nowrap {% if days < 0 %}text-bad{% else %}text-warn{% endif %}">{% if days < 0 %}expired {{ lot.expiry_date|date:"j M" }}{% else %}{{ lot.expiry_date|date:"j M Y" }}{% endif %}</td></tr>
+        <tr><td><a href="{{ lot.item.get_absolute_url }}">{{ lot.item.name }}</a><small>{{ lot.item.tag }}{% if lot.lot_number %} · lot {{ lot.lot_number }}{% endif %}</small></td>
+          <td class="num nowrap">{{ lot.quantity|qty }} {{ lot.item.unit }}</td>
+          <td class="nowrap">{% if days < 0 %}<span class="pill bad">Expired {{ lot.expiry_date|date:"M j" }}</span>{% else %}<span class="pill warn">{{ lot.expiry_date|date:"M j, Y" }}</span>{% endif %}</td></tr>
       {% endwith %}{% endfor %}</tbody>
     </table></div>
-    <a href="{% url 'reports:detail' 'expiring' %}">Full report →</a>
-  </article>
-  {% endif %}
+    {% else %}<p class="empty-state">{% icon "circle-check" 18 "text-ok" %} Nothing expiring soon.</p>{% endif %}
+  </section>
+</div>
+{% endif %}
 
-  {% if low_stock %}
-  <article>
-    <h2>Low stock</h2>
-    <div class="table-wrap"><table>
-      <tbody>{% for item in low_stock %}
-        <tr><td><a href="{{ item.get_absolute_url }}">{{ item.name }}</a><br><small class="muted">{{ item.tag }} · {{ item.department.code }}</small></td>
-            <td class="num nowrap">{{ item.on_hand|qty }} / {{ item.reorder_level|qty }} {{ item.unit }}</td></tr>
-      {% endfor %}</tbody>
-    </table></div>
-    <a href="{% url 'reports:detail' 'low-stock' %}">Full report →</a>
-  </article>
-  {% endif %}
-
-  {% if repairs %}
-  <article>
-    <h2>Open repairs</h2>
-    <div class="table-wrap"><table>
-      <tbody>{% for m in repairs %}
-        <tr><td><a href="{% url 'inventory:maintenance_detail' m.pk %}">{{ m.item.tag }}</a><br><small class="muted">{{ m.item.name }}</small></td>
-            <td>{{ m.problem|truncatechars:60 }}</td>
-            <td><span class="badge warn">{{ m.get_status_display }}</span></td></tr>
-      {% endfor %}</tbody>
-    </table></div>
-  </article>
-  {% endif %}
-
-  {% if activity %}
-  <article>
-    <h2>Recent changes</h2>
-    <ul class="timeline">{% for h in activity %}
-      <li><span class="when">{{ h.history_date|naturaltime }} · {{ h.history_user|who }}</span><br>
-        <a href="{% url 'inventory:item_detail' h.id %}">{{ h.tag }}</a> {{ h.name }} —
-        {% if h.history_change_reason %}{{ h.history_change_reason }}{% elif h.history_type == "+" %}added{% else %}edited{% endif %}</li>
-    {% endfor %}</ul>
-  </article>
-  {% endif %}
+{% if department_rows %}
+<section class="card">
+  <div class="card-head"><h2>Departments</h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Department</th><th class="num">Items</th><th class="num">On loan</th><th class="num">Overdue</th><th class="num">Low stock</th><th class="num">Expiring</th><th class="num">Repairs</th><th class="num">Missing</th></tr></thead>
+    <tbody>{% for row in department_rows %}{% with c=row.counts d=row.department %}
+      <tr><td><a href="{% url 'inventory:item_list' %}?department={{ d.pk }}">{{ d.name }}</a></td>
+        <td class="num">{{ c.total|default:0|intcomma }}</td>
+        <td class="num">{{ c.checked_out|default:0 }}</td>
+        <td class="num">{% if c.overdue %}<a class="text-bad" href="{% url 'circulation:checkout_list' %}?show=overdue&department={{ d.pk }}">{{ c.overdue }}</a>{% else %}0{% endif %}</td>
+        <td class="num">{% if c.low_stock %}<a class="text-warn" href="{% url 'inventory:item_list' %}?department={{ d.pk }}&flag=low_stock">{{ c.low_stock }}</a>{% else %}0{% endif %}</td>
+        <td class="num">{% if c.expiring %}<span class="text-warn">{{ c.expiring }}</span>{% else %}0{% endif %}</td>
+        <td class="num">{{ c.repairs|default:0 }}</td>
+        <td class="num">{% if c.missing %}<a class="text-bad" href="{% url 'inventory:item_list' %}?department={{ d.pk }}&status=missing">{{ c.missing }}</a>{% else %}0{% endif %}</td></tr>
+    {% endwith %}{% endfor %}</tbody>
+  </table></div>
 </section>
+{% endif %}
 {% endblock %}

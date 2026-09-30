@@ -110,6 +110,7 @@ def parse_bool(value):
 
 
 class Importer:
+    do_not_call_in_templates = True  # templates read class attributes (title, help_columns)
     key = ""
     title = ""
     required_columns: tuple = ()

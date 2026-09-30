@@ -1,32 +1,34 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load ui %}
 {% block title %}People{% endblock %}
 {% block content %}
 <div class="page-head">
   <div><h1>People</h1><p class="sub">Students and staff who can borrow items.</p></div>
   <div class="actions">
-    <a href="{% url 'circulation:person_create' %}" role="button">Add person</a>
-    {% if nav.head %}<a href="{% url 'dataio:upload' 'people' %}" class="secondary">Import from spreadsheet</a>{% endif %}
+    {% if nav.head %}<a href="{% url 'dataio:upload' 'people' %}" class="btn secondary">{% icon "upload" 16 %} Import</a>{% endif %}
+    <a href="{% url 'circulation:person_create' %}" class="btn">{% icon "user-plus" 16 %} Add person</a>
   </div>
 </div>
-<form method="get" class="filters">
-  <div class="grow"><label for="q">Search</label><input type="search" id="q" name="q" value="{{ q }}" placeholder="Name, ID, class, email"></div>
-  <div><label for="kind">Type</label><select id="kind" name="kind" onchange="this.form.submit()"><option value="">All</option>
-    {% for value, label in kinds %}<option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-  <div><label for="status">Status</label><select id="status" name="status" onchange="this.form.submit()">
-    <option value="active"{% if status == "active" %} selected{% endif %}>Active</option>
-    <option value="inactive"{% if status == "inactive" %} selected{% endif %}>Left / inactive</option>
-    <option value="all"{% if status == "all" %} selected{% endif %}>All</option></select></div>
-  <div><button type="submit">Search</button></div>
-</form>
-{% if page.object_list %}
-<div class="table-wrap"><table class="striped">
-  <thead><tr><th>Name</th><th>Type</th><th>ID</th><th>Grade</th><th>Class</th><th class="num">On loan</th></tr></thead>
-  <tbody>{% for p in page %}
-    <tr><td><a href="{{ p.get_absolute_url }}">{{ p.last_name }}, {{ p.first_name }}</a>{% if not p.is_active %} <span class="badge">inactive</span>{% endif %}</td>
-      <td>{{ p.get_kind_display }}</td><td class="mono">{{ p.external_id }}</td><td>{{ p.grade }}</td><td>{{ p.class_group }}</td>
-      <td class="num">{{ p.open_loans|default:"" }}</td></tr>
-  {% endfor %}</tbody>
-</table></div>
-{% include "partials/pagination.html" %}
-{% else %}<p class="muted">No one found.</p>{% endif %}
+<section class="card">
+  <form method="get" class="toolbar">
+    <div class="search-input">{% icon "search" 17 %}<input type="search" name="q" value="{{ q }}" placeholder="Name, ID, class, email" aria-label="Search people"></div>
+    <select name="kind" onchange="this.form.submit()" aria-label="Type"><option value="">Students &amp; staff</option>
+      {% for value, label in kinds %}<option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="status" onchange="this.form.submit()" aria-label="Status">
+      <option value="active"{% if status == "active" %} selected{% endif %}>Active</option>
+      <option value="inactive"{% if status == "inactive" %} selected{% endif %}>Left / inactive</option>
+      <option value="all"{% if status == "all" %} selected{% endif %}>All</option></select>
+    <button type="submit" class="btn secondary">Search</button>
+  </form>
+  {% if page.object_list %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Type</th><th>ID</th><th>Grade</th><th>Class</th><th class="num">On loan</th></tr></thead>
+    <tbody>{% for p in page %}
+      <tr><td><div class="with-thumb"><span class="avatar" style="width:2rem;height:2rem;font-size:0.75rem">{{ p.first_name|slice:":1" }}{{ p.last_name|slice:":1" }}</span><span><a href="{{ p.get_absolute_url }}">{{ p.last_name }}, {{ p.first_name }}</a>{% if not p.is_active %} <span class="pill">inactive</span>{% endif %}</span></div></td>
+        <td>{{ p.get_kind_display }}</td><td class="mono">{{ p.external_id }}</td><td>{{ p.grade }}</td><td>{{ p.class_group }}</td>
+        <td class="num">{% if p.open_loans %}<span class="pill info">{{ p.open_loans }}</span>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pagination.html" with noun="people" %}
+  {% else %}<p class="empty-state">No one found.</p>{% endif %}
+</section>
 {% endblock %}

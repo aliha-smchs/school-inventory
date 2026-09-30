@@ -35,9 +35,9 @@ def _display(field, value):
     if field.choices:
         return dict(field.flatchoices).get(value, value)
     if isinstance(value, datetime):
-        return date_format(timezone.localtime(value), "j M Y H:i")
+        return date_format(timezone.localtime(value), "M j, Y H:i")
     if isinstance(value, date):
-        return date_format(value, "j M Y")
+        return date_format(value, "M j, Y")
     if isinstance(field, models.JSONField) and isinstance(value, dict):
         return ", ".join(f"{k}: {v}" for k, v in value.items()) or "—"
     return str(value)
@@ -77,7 +77,7 @@ def _loan_events(item):
     events = []
     for co in item.checkouts.select_related("person", "location", "checked_out_by", "returned_by"):
         amount = f"{qty(co.quantity)} {item.unit} " if item.is_stock else ""
-        due = f" (due {co.due_on:%d %b %Y})" if co.due_on else ""
+        due = f" (due {co.due_on:%b %-d, %Y})" if co.due_on else ""
         events.append(
             Event(
                 co.checked_out_at,

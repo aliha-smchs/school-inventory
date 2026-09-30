@@ -1,18 +1,22 @@
-{% load inventory_tags %}
+{% load inventory_tags ui %}
 {% if page.object_list %}
 <div class="table-wrap">
-<table class="striped">
-  <thead><tr><th>Item</th><th class="hide-sm">Category</th><th class="hide-sm">Location</th><th class="num">Qty</th><th>Status</th></tr></thead>
+<table>
+  <thead><tr><th class="num hide-sm" style="width:3rem">#</th><th>Item</th><th class="hide-sm">Category</th><th class="hide-sm">Location</th><th class="num">Quantity</th><th>Status</th><th class="num hide-sm">Actions</th></tr></thead>
   <tbody>
   {% for item in page %}
-    <tr{% if item.is_disposed %} class="row-disposed"{% endif %}>
-      <td><a href="{{ item.get_absolute_url }}"><strong class="mono">{{ item.tag }}</strong> {{ item.name }}</a>
-        {% if item.serial_number %}<br><small class="muted mono">{{ item.serial_number }}</small>{% endif %}
-        <small class="muted show-sm">{{ item.category.name }}{% if item.home_location %} · {{ item.home_location }}{% endif %}</small></td>
-      <td class="hide-sm">{{ item.category.name }}<br><small class="muted">{{ item.department.code }}</small></td>
-      <td class="hide-sm">{{ item.home_location|default:"" }}</td>
-      <td class="num nowrap">{% if item.is_stock %}<span{% if item.reorder_level is not None and item.on_hand <= item.reorder_level %} class="text-warn" title="Low stock"{% endif %}>{{ item.on_hand|qty }} {{ item.unit }}</span>{% elif item.is_license %}{{ item.seat_count|default:"∞" }} seats{% endif %}</td>
-      <td>{% status_badge item %}</td>
+    <tr{% if item.is_disposed %} class="row-dim"{% endif %}>
+      <td class="num muted hide-sm">{{ page.start_index|add:forloop.counter0 }}</td>
+      <td><a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+        <small><span class="mono">{{ item.tag }}</span>{% if item.serial_number %} · {{ item.serial_number }}{% endif %}</small>
+        <small class="show-sm">{{ item.category.name }}{% if item.home_location %} · {{ item.home_location }}{% endif %}</small></td>
+      <td class="hide-sm">{{ item.category.name }}<small>{{ item.department.code }}</small></td>
+      <td class="hide-sm">{{ item.home_location|default:"—" }}</td>
+      <td class="num nowrap">{% if item.is_stock %}{{ item.on_hand|qty }} {{ item.unit }}{% elif item.is_license %}{{ item.seat_count|default:"∞" }} seats{% else %}1{% endif %}</td>
+      <td>{% if item.is_stock and item.reorder_level is not None and item.on_hand <= item.reorder_level and not item.is_disposed %}<span class="pill warn">Low stock</span>{% else %}{% status_badge item %}{% endif %}</td>
+      <td class="actions-cell hide-sm">
+        <a class="tool" href="{{ item.get_absolute_url }}" title="View" aria-label="View {{ item.tag }}">{% icon "eye" 15 %}</a>{% if can_add and not item.is_disposed %}<a class="tool" href="{% url 'inventory:item_edit' item.pk %}" title="Edit" aria-label="Edit {{ item.tag }}">{% icon "pencil" 15 %}</a>{% endif %}<a class="tool" href="{% url 'inventory:labels' %}?ids={{ item.pk }}" title="Print label" aria-label="Print label for {{ item.tag }}">{% icon "qr-code" 15 %}</a>
+      </td>
     </tr>
   {% endfor %}
   </tbody>
@@ -20,5 +24,5 @@
 </div>
 {% include "partials/pagination.html" %}
 {% else %}
-<p class="muted">No items match. {% if request.GET %}<a href="{% url 'inventory:item_list' %}">Clear filters</a>{% endif %}</p>
+<p class="empty-state">No items match. {% if request.GET %}<a href="{% url 'inventory:item_list' %}">Clear filters</a>{% endif %}</p>
 {% endif %}

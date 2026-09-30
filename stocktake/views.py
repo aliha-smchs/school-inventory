@@ -17,7 +17,7 @@ from .models import StockTake, StockTakeLine
 
 
 class StartForm(forms.Form):
-    department = forms.ModelChoiceField(queryset=Department.objects.none())
+    department = forms.ModelChoiceField(queryset=Department.objects.none(), empty_label="Select department")
     title = forms.CharField(max_length=150)
     location = forms.ModelChoiceField(
         queryset=Location.objects.filter(is_active=True),

@@ -1,14 +1,15 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load ui %}
 {% block title %}{% if person %}Edit {{ person.full_name }}{% else %}Add person{% endif %}{% endblock %}
 {% block content %}
-<div class="narrow">
-  <h1>{% if person %}Edit {{ person.full_name }}{% else %}Add a person{% endif %}</h1>
-  <form method="post">{% csrf_token %}
-    {% include "partials/form_fields.html" %}
-    <div class="actions">
-      <button type="submit">Save</button>
-      <a href="{% if person %}{{ person.get_absolute_url }}{% else %}{% url 'circulation:person_list' %}{% endif %}" class="secondary">Cancel</a>
-    </div>
-  </form>
+<div class="page-head">
+  <div><h1><a href="{% if person %}{{ person.get_absolute_url }}{% else %}{% url 'circulation:person_list' %}{% endif %}" class="back" aria-label="Back">{% icon "arrow-left" 22 %}</a> {% if person %}Edit {{ person.full_name }}{% else %}Add a person{% endif %}</h1>
+    <p class="sub">A student or member of staff who can borrow items.</p></div>
 </div>
+<form method="post" class="card form-narrow">{% csrf_token %}
+  {% include "partials/form_fields.html" %}
+  <div class="form-foot">
+    <a href="{% if person %}{{ person.get_absolute_url }}{% else %}{% url 'circulation:person_list' %}{% endif %}" class="btn secondary">Cancel</a>
+    <button type="submit" class="btn">Save</button>
+  </div>
+</form>
 {% endblock %}

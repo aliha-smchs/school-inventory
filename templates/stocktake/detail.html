@@ -1,59 +1,61 @@
-{% extends "base.html" %}{% load inventory_tags %}
+{% extends "base.html" %}{% load inventory_tags ui %}
 {% block title %}{{ stocktake.title }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>{{ stocktake.title }}</h1>
-    <p class="sub">{{ stocktake.department }}{% if stocktake.location %} · {{ stocktake.location }}{% endif %} · started {{ stocktake.started_at|date:"j M Y" }}
-      {% if stocktake.is_open %}<span class="badge info">in progress</span>{% else %}<span class="badge ok">closed {{ stocktake.closed_at|date:"j M Y" }}</span>{% endif %}</p>
+    <h1><a href="{% url 'stocktake:list' %}" class="back" aria-label="Back">{% icon "arrow-left" 22 %}</a> {{ stocktake.title }}
+      {% if stocktake.is_open %}<span class="pill info">In progress</span>{% else %}<span class="pill ok">Closed {{ stocktake.closed_at|date:"M j, Y" }}</span>{% endif %}</h1>
+    <p class="sub">{{ stocktake.department }} · {{ stocktake.location|default:"whole department" }} · started {{ stocktake.started_at|date:"M j, Y" }}</p>
   </div>
-  <div class="actions"><a href="?format=xlsx" class="secondary">Export Excel</a></div>
+  <div class="actions"><a href="?format=xlsx" class="btn secondary">{% icon "download" 16 %} Export</a></div>
 </div>
 
-{% include "stocktake/_progress.html" %}
-
-{% if stocktake.is_open and perms.edit %}
-<article class="scan-box">
-  <form hx-post="{% url 'stocktake:scan' stocktake.pk %}" hx-target="#scan-result" hx-on::after-request="this.reset(); this.querySelector('[name=code]').focus()">
-    <label for="code">Scan a label (or type a tag / serial)</label>
-    <fieldset role="group">
-      <input type="text" id="code" name="code" autocomplete="off" autofocus required>
-      <button type="submit">Check</button>
-    </fieldset>
-    <label for="found_location">Scanning in <small class="muted">(optional — records where assets were found)</small></label>
-    <select id="found_location" name="found_location">
-      <option value="">—</option>
-      {% for loc in locations %}<option value="{{ loc.pk }}"{% if stocktake.location_id == loc.pk %} selected{% endif %}>{{ loc }}</option>{% endfor %}
-    </select>
+<section class="card">
+  {% include "stocktake/_progress.html" %}
+  {% if stocktake.is_open and perms.edit %}
+  <form hx-post="{% url 'stocktake:scan' stocktake.pk %}" hx-target="#scan-result" hx-on::after-request="this.reset(); this.querySelector('[name=code]').focus()" style="margin:1.25rem 0 0">
+    <div class="form-grid">
+      <div class="field">
+        <label for="code">Scan a label (or type a tag / serial)</label>
+        <div class="toolbar" style="margin:0">
+          <div class="search-input">{% icon "scan-barcode" 17 %}<input type="text" id="code" name="code" autocomplete="off" autofocus required></div>
+          <button type="submit" class="btn">Check</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="found_location">Scanning in <small class="muted" style="display:inline">(optional)</small></label>
+        <select id="found_location" name="found_location" style="margin:0">
+          <option value="">—</option>
+          {% for loc in locations %}<option value="{{ loc.pk }}"{% if stocktake.location_id == loc.pk %} selected{% endif %}>{{ loc }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
   </form>
   <div id="scan-result" aria-live="polite"></div>
-</article>
-{% endif %}
+  {% endif %}
+</section>
 
-<nav>
-  <ul>
-    <li><a href="?show=todo" {% if show == "todo" %}aria-current="page"{% endif %}>Not checked yet</a></li>
-    <li><a href="?show=done" {% if show == "done" %}aria-current="page"{% endif %}>Checked</a></li>
-    <li><a href="?show=all" {% if show == "all" %}aria-current="page"{% endif %}>All</a></li>
-  </ul>
+<nav class="tabs" aria-label="Show">
+  <a href="?show=todo" {% if show == "todo" %}aria-current="page"{% endif %}>{% icon "list-checks" 16 %} Not checked yet</a>
+  <a href="?show=done" {% if show == "done" %}aria-current="page"{% endif %}>{% icon "circle-check" 16 %} Checked</a>
+  <a href="?show=all" {% if show == "all" %}aria-current="page"{% endif %}>{% icon "list" 16 %} All</a>
 </nav>
-<div class="table-wrap"><table>
-  <thead><tr><th>Tag</th><th>Item</th><th class="num">Expected</th><th>Count</th><th class="num">Diff.</th><th></th></tr></thead>
-  <tbody>{% for line in lines %}{% include "stocktake/_line_row.html" %}{% empty %}
-    <tr><td colspan="6" class="muted">{% if show == "todo" %}Everything has been checked.{% else %}Nothing here.{% endif %}</td></tr>
-  {% endfor %}</tbody>
-</table></div>
+<section class="card">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Tag</th><th>Item</th><th class="num">Expected</th><th>Count</th><th class="num">Diff.</th><th></th></tr></thead>
+    <tbody>{% for line in lines %}{% include "stocktake/_line_row.html" %}{% empty %}
+      <tr><td colspan="6" class="empty-state">{% if show == "todo" %}{% icon "circle-check" 18 "text-ok" %} Everything has been checked.{% else %}Nothing here.{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
 
 {% if stocktake.is_open and perms.manage %}
-<article>
-  <h2 style="margin-top:0">Finish</h2>
-  <p>{{ differences|length }} stock item{{ differences|length|pluralize }} counted differently from the records.
-     {{ unverified_assets|length }} asset{{ unverified_assets|length|pluralize }} not checked
-     (assets on loan or in repair are never marked missing).</p>
-  <form method="post" action="{% url 'stocktake:close' stocktake.pk %}" onsubmit="return confirm('Close this stock-take? This cannot be undone.')">{% csrf_token %}
-    {% for field in close_form %}{% include "partials/field.html" %}{% endfor %}
-    <button type="submit">Close stock-take</button>
-  </form>
-</article>
+<form method="post" action="{% url 'stocktake:close' stocktake.pk %}" class="card form-narrow" onsubmit="return confirm('Close this stock-take? This cannot be undone.')">{% csrf_token %}
+  <div class="card-head"><h2>Finish</h2></div>
+  <p class="text-2" style="margin-top:0">{{ differences|length }} stock item{{ differences|length|pluralize }} counted differently from the records.
+     {{ unverified_assets|length }} asset{{ unverified_assets|length|pluralize }} not checked (assets on loan or in repair are never marked missing).</p>
+  {% for field in close_form %}{% include "partials/field.html" %}{% endfor %}
+  <div class="form-foot"><button type="submit" class="btn">Close stock-take</button></div>
+</form>
 {% endif %}
 {% endblock %}

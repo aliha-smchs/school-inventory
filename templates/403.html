@@ -1,7 +1,9 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load ui %}
 {% block title %}Not allowed{% endblock %}
 {% block content %}
-<h1>Not allowed</h1>
-<p>Your role in this department doesn't allow that. Ask the head of department if you need access.</p>
-<p><a href="/">Back to the dashboard</a></p>
+<div class="page-head"><div><h1>Not allowed</h1></div></div>
+<section class="card form-narrow">
+  <p>{% icon "shield-check" 18 "text-info" %} Your role in this department doesn't allow that. Ask the head of department if you need access.</p>
+  <a href="/" class="btn secondary">{% icon "arrow-left" 16 %} Back to the dashboard</a>
+</section>
 {% endblock %}

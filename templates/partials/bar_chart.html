@@ -1,0 +1,23 @@
+<div class="chart-scroll">
+<svg class="chart" viewBox="0 0 {{ bars.width }} {{ bars.height }}" role="img" aria-labelledby="bars-title">
+  <title id="bars-title">Items added and loans per month</title>
+  {% for g in bars.grid %}
+  <line class="grid" x1="{{ bars.left }}" x2="{{ bars.right }}" y1="{{ g.y|floatformat:1 }}" y2="{{ g.y|floatformat:1 }}"/>
+  <text x="{{ bars.left|add:'-8' }}" y="{{ g.y|floatformat:1 }}" dy="0.35em" text-anchor="end">{{ g.label }}</text>
+  {% endfor %}
+  {% for grp in bars.groups %}
+  <g>
+    {% for b in grp.bars %}{% if b.path %}<path d="{{ b.path }}" fill="{{ b.color }}"/>{% endif %}{% endfor %}
+    <text x="{{ grp.label_x|floatformat:1 }}" y="{{ bars.baseline|add:18 }}" text-anchor="middle">{{ grp.label }}</text>
+    <rect class="hit" x="{{ grp.hit_x|floatformat:1 }}" y="{{ bars.plot_top }}" width="{{ bars.band|floatformat:1 }}" height="{{ bars.plot_h }}" data-tip="{{ grp.tip|force_escape }}" tabindex="0" aria-label="{{ grp.month }}: {{ grp.added }} added, {{ grp.lent }} loans"/>
+  </g>
+  {% endfor %}
+</svg>
+</div>
+<details class="data-table">
+  <summary>Show as table</summary>
+  <table class="compact">
+    <thead><tr><th>Month</th><th class="num">Items added</th><th class="num">Loans</th></tr></thead>
+    <tbody>{% for grp in bars.groups %}<tr><td>{{ grp.month }}</td><td class="num">{{ grp.added }}</td><td class="num">{{ grp.lent }}</td></tr>{% endfor %}</tbody>
+  </table>
+</details>

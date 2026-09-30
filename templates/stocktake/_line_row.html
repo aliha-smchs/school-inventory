@@ -1,6 +1,6 @@
 {% load inventory_tags %}<tr id="line-{{ line.pk }}"{% if oob %} hx-swap-oob="true"{% endif %} class="{% if line.is_verified %}verified{% endif %}{% if flash %} flash-row{% endif %}">
-  <td class="nowrap"><a href="{{ line.item.get_absolute_url }}">{{ line.item.tag }}</a>{% if line.unexpected %} <span class="badge warn" title="Found but not on the list">extra</span>{% endif %}</td>
-  <td>{{ line.item.name }}<br><small class="muted">{{ line.item.home_location|default:"" }}{% if line.item.status == "checked_out" %} · on loan{% elif line.item.status == "in_repair" %} · in repair{% elif line.item.status == "missing" %} · missing{% endif %}</small></td>
+  <td class="nowrap"><a href="{{ line.item.get_absolute_url }}">{{ line.item.tag }}</a>{% if line.unexpected %} <span class="pill warn" title="Found but not on the list">extra</span>{% endif %}</td>
+  <td>{{ line.item.name }}<small>{{ line.item.home_location|default:"" }}{% if line.item.status == "checked_out" %} · on loan{% elif line.item.status == "in_repair" %} · in repair{% elif line.item.status == "missing" %} · missing{% endif %}</small></td>
   <td class="num nowrap">{% if line.item.kind == "stock" %}{{ line.expected_quantity|qty }} {{ line.item.unit }}{% endif %}</td>
   <td>
     {% if error %}<small class="field-error">{{ error }}</small><br>{% endif %}
@@ -8,21 +8,21 @@
       {% if line.item.kind == "stock" %}
       <form class="count-form" hx-post="{% url 'stocktake:line_count' stocktake.pk line.pk %}" hx-target="#line-{{ line.pk }}" hx-swap="outerHTML">
         <input type="number" name="counted_quantity" step="any" min="0" value="{{ line.counted_quantity|qty }}" aria-label="Counted quantity for {{ line.item.tag }}" required>
-        <button type="submit" class="{% if line.is_verified %}secondary outline{% endif %}">{% if line.is_verified %}Update{% else %}Save{% endif %}</button>
+        <button type="submit" class="btn{% if line.is_verified %} secondary{% endif %}">{% if line.is_verified %}Update{% else %}Save{% endif %}</button>
       </form>
       {% elif line.is_verified %}
-        <span class="badge ok">✓ found</span>
+        <span class="pill ok">✓ Found</span>
       {% else %}
       <form class="count-form" hx-post="{% url 'stocktake:line_count' stocktake.pk line.pk %}" hx-target="#line-{{ line.pk }}" hx-swap="outerHTML">
-        <button type="submit" class="outline">✓ Found</button>
+        <button type="submit" class="btn ghost">✓ Found</button>
       </form>
       {% endif %}
     {% else %}
-      {% if line.is_verified %}{% if line.item.kind == "stock" %}{{ line.counted_quantity|qty }}{% else %}<span class="badge ok">✓ found</span>{% endif %}{% else %}<span class="badge">not checked</span>{% endif %}
+      {% if line.is_verified %}{% if line.item.kind == "stock" %}{{ line.counted_quantity|qty }}{% else %}<span class="pill ok">✓ Found</span>{% endif %}{% else %}<span class="pill">Not checked</span>{% endif %}
     {% endif %}
   </td>
   <td class="num nowrap">{% with d=line.difference %}{% if d %}<span class="{% if d < 0 %}text-bad{% else %}text-warn{% endif %}">{% if d > 0 %}+{% endif %}{{ d|qty }}</span>{% endif %}{% endwith %}</td>
-  <td class="nowrap">{% if line.is_verified %}<small class="muted">{{ line.verified_by|who }} {{ line.verified_at|time:"H:i" }}</small>
+  <td class="nowrap">{% if line.is_verified %}<small>{{ line.verified_by|who }} {{ line.verified_at|time:"H:i" }}</small>
     {% if stocktake.is_open and perms.edit %}<form class="inline" hx-post="{% url 'stocktake:line_count' stocktake.pk line.pk %}" hx-vals='{"action": "clear"}' hx-target="#line-{{ line.pk }}" hx-swap="outerHTML"><button type="submit" class="link" title="Undo">undo</button></form>{% endif %}{% endif %}</td>
 </tr>
 {% if row_progress %}{% include "stocktake/_progress.html" with oob=True %}{% endif %}

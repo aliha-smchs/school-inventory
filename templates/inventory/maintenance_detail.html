@@ -1,34 +1,42 @@
-{% extends "base.html" %}{% load inventory_tags %}
+{% extends "base.html" %}{% load inventory_tags ui %}
 {% block title %}{{ record.get_kind_display }} · {{ item.tag }}{% endblock %}
 {% block content %}
-<div class="narrow">
-  <p style="margin:0"><a href="{{ item.get_absolute_url }}">← {{ item.tag }} · {{ item.name }}</a></p>
-  <h1>{{ record.get_kind_display }}</h1>
-  <dl class="facts">
-    <dt>Status</dt><dd><span class="badge {% if record.is_open %}warn{% elif record.status == 'done' %}ok{% else %}bad{% endif %}">{{ record.get_status_display }}</span></dd>
-    <dt>Reported</dt><dd>{{ record.reported_at|date:"j M Y H:i" }} by {{ record.reported_by|who }}</dd>
-    <dt>Problem</dt><dd>{{ record.problem|linebreaksbr }}</dd>
-    {% if record.out_of_service %}<dt>Out of service</dt><dd>Yes</dd>{% endif %}
-    {% if record.vendor %}<dt>Vendor</dt><dd>{{ record.vendor }}</dd>{% endif %}
-    {% if record.cost %}<dt>Cost</dt><dd>{{ record.cost }}</dd>{% endif %}
-    {% if record.completed_on %}<dt>Completed</dt><dd>{{ record.completed_on|date:"j M Y" }}</dd>{% endif %}
-    {% if record.resolution %}<dt>Notes</dt><dd>{{ record.resolution|linebreaksbr }}</dd>{% endif %}
-  </dl>
-
+<div class="page-head">
+  <div>
+    <h1><a href="{{ item.get_absolute_url }}" class="back" aria-label="Back to {{ item.tag }}">{% icon "arrow-left" 22 %}</a> {{ record.get_kind_display }}
+      <span class="pill {% if record.is_open %}warn{% elif record.status == 'done' %}ok{% else %}bad{% endif %}">{{ record.get_status_display }}</span></h1>
+    <p class="sub">{{ item.tag }} · {{ item.name }}</p>
+  </div>
+</div>
+<div class="grid-2" style="align-items:start">
+  <section class="card" style="margin:0">
+    <div class="card-head"><h2>Record</h2></div>
+    <dl class="facts">
+      <dt>Reported</dt><dd>{{ record.reported_at|date:"M j, Y H:i" }} by {{ record.reported_by|who }}</dd>
+      <dt>Problem</dt><dd>{{ record.problem|linebreaksbr }}</dd>
+      {% if record.out_of_service %}<dt>Out of service</dt><dd>Yes</dd>{% endif %}
+      {% if record.vendor %}<dt>Vendor</dt><dd>{{ record.vendor }}</dd>{% endif %}
+      {% if record.cost %}<dt>Cost</dt><dd>{{ CURRENCY }}{{ record.cost|floatformat:"2g" }}</dd>{% endif %}
+      {% if record.completed_on %}<dt>Completed</dt><dd>{{ record.completed_on|date:"M j, Y" }}</dd>{% endif %}
+      {% if record.resolution %}<dt>Notes</dt><dd>{{ record.resolution|linebreaksbr }}</dd>{% endif %}
+    </dl>
+    {% if record.status == "not_repairable" and perms.manage and not item.is_disposed %}
+    <div class="form-foot"><a href="{% url 'inventory:item_dispose' item.pk %}" class="btn danger">{% icon "archive" 16 %} Dispose of this item</a></div>
+    {% endif %}
+  </section>
   {% if record.is_open and perms.edit %}
-  <h2>Update progress</h2>
-  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="update">
-    {% include "partials/form_fields.html" with form=update_form %}
-    <button type="submit" class="secondary">Update</button>
-  </form>
-  <h2>Close</h2>
-  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="close">
-    {% include "partials/form_fields.html" with form=close_form %}
-    <button type="submit">Close record</button>
-  </form>
-  {% endif %}
-  {% if record.status == "not_repairable" and perms.manage and not item.is_disposed %}
-  <p><a href="{% url 'inventory:item_dispose' item.pk %}" role="button" class="danger">Dispose of this item</a></p>
+  <div>
+    <form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="update">
+      <div class="card-head"><h2>Update progress</h2></div>
+      {% include "partials/form_fields.html" with form=update_form %}
+      <div class="form-foot"><button type="submit" class="btn secondary">Update</button></div>
+    </form>
+    <form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="close">
+      <div class="card-head"><h2>Close</h2></div>
+      {% include "partials/form_fields.html" with form=close_form %}
+      <div class="form-foot"><button type="submit" class="btn">Close record</button></div>
+    </form>
+  </div>
   {% endif %}
 </div>
 {% endblock %}

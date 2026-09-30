@@ -1,23 +1,27 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load ui %}
 {% block title %}Add item{% endblock %}
 {% block content %}
-<h1>Add an item</h1>
-<p>What kind of item is it?</p>
-<div class="cards">
-  <article>
-    <h3><a href="{% url 'inventory:item_create' 'asset' %}">Individual asset</a></h3>
-    <p>Something you track one by one, with its own label: laptops, Chromebooks, projectors, microscopes, 3D printers, vehicles, keys.</p>
-    <a href="{% url 'inventory:item_create' 'asset' %}" role="button">Add asset</a>
-  </article>
-  <article>
-    <h3><a href="{% url 'inventory:item_create' 'stock' %}">Stock / consumable</a></h3>
-    <p>Things counted by quantity: chemicals and reagents, art supplies, balls, uniforms, textbooks, cleaning supplies, chairs.</p>
-    <a href="{% url 'inventory:item_create' 'stock' %}" role="button">Add stock item</a>
-  </article>
-  <article>
-    <h3><a href="{% url 'inventory:item_create' 'license' %}">Software licence</a></h3>
+<div class="page-head">
+  <div><h1><a href="{% url 'inventory:item_list' %}" class="back" aria-label="Back to items">{% icon "arrow-left" 22 %}</a> Add item</h1><p class="sub">What kind of item is it?</p></div>
+</div>
+<div class="kind-cards">
+  <a class="card" href="{% url 'inventory:item_create' 'asset' %}">
+    {% icon "laptop" 44 "stat-icon tint-blue" %}
+    <h2>Individual asset</h2>
+    <p>Tracked one by one with its own label: laptops, Chromebooks, projectors, microscopes, 3D printers, vehicles, keys.</p>
+    <span class="btn">{% icon "plus" 16 %} Add asset</span>
+  </a>
+  <a class="card" href="{% url 'inventory:item_create' 'stock' %}">
+    {% icon "boxes" 44 "stat-icon tint-amber" %}
+    <h2>Stock / consumable</h2>
+    <p>Counted by quantity: chemicals and reagents, art supplies, balls, uniforms, textbooks, cleaning supplies, chairs.</p>
+    <span class="btn">{% icon "plus" 16 %} Add stock item</span>
+  </a>
+  <a class="card" href="{% url 'inventory:item_create' 'license' %}">
+    {% icon "shield-check" 44 "stat-icon tint-indigo" %}
+    <h2>Software licence</h2>
     <p>A licence with a number of seats you assign to staff, students or rooms.</p>
-    <a href="{% url 'inventory:item_create' 'license' %}" role="button">Add licence</a>
-  </article>
+    <span class="btn">{% icon "plus" 16 %} Add licence</span>
+  </a>
 </div>
 {% endblock %}

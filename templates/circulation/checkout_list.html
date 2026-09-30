@@ -1,39 +1,39 @@
-{% extends "base.html" %}{% load inventory_tags %}
+{% extends "base.html" %}{% load inventory_tags ui %}
 {% block title %}Loans{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Loans</h1></div>
+  <div><h1>Loans</h1><p class="sub">Items checked out to staff, students and rooms.</p></div>
   <div class="actions">
-    <a href="{% querystring_with format='xlsx' page='' %}" class="secondary">Export Excel</a>
-    {% if show == "overdue" %}<a href="{% querystring_with group='class' %}">Group by class (for printing)</a>{% endif %}
-    {% if nav.staff %}<a href="{% url 'dataio:upload' 'checkouts' %}">Bulk check-out from a spreadsheet</a>{% endif %}
+    <a href="{% querystring_with format='xlsx' page='' %}" class="btn secondary">{% icon "download" 16 %} Export</a>
+    {% if nav.staff %}<a href="{% url 'dataio:upload' 'checkouts' %}" class="btn secondary">{% icon "upload" 16 %} Bulk check-out</a>{% endif %}
   </div>
 </div>
-<form method="get" class="filters no-print">
-  <div class="grow"><label for="q">Search</label><input type="search" id="q" name="q" value="{{ q }}" placeholder="Tag, name, student ID, class…"></div>
-  <div><label for="show">Show</label>
-    <select id="show" name="show" onchange="this.form.submit()">
-      <option value="open"{% if show == "open" %} selected{% endif %}>On loan now</option>
-      <option value="overdue"{% if show == "overdue" %} selected{% endif %}>Overdue</option>
-      <option value="returned"{% if show == "returned" %} selected{% endif %}>Returned</option>
-      <option value="all"{% if show == "all" %} selected{% endif %}>All</option>
-    </select></div>
-  {% if departments %}<div><label for="department">Department</label>
-    <select id="department" name="department" onchange="this.form.submit()"><option value="">All</option>
+<nav class="tabs" aria-label="Show">
+  <a href="?show=open{% if department %}&department={{ department }}{% endif %}" {% if show == "open" %}aria-current="page"{% endif %}>{% icon "arrow-left-right" 16 %} On loan now</a>
+  <a href="?show=overdue{% if department %}&department={{ department }}{% endif %}" {% if show == "overdue" %}aria-current="page"{% endif %}>{% icon "clock-alert" 16 %} Overdue</a>
+  <a href="?show=returned{% if department %}&department={{ department }}{% endif %}" {% if show == "returned" %}aria-current="page"{% endif %}>{% icon "undo-2" 16 %} Returned</a>
+  <a href="?show=all{% if department %}&department={{ department }}{% endif %}" {% if show == "all" %}aria-current="page"{% endif %}>{% icon "list" 16 %} All</a>
+</nav>
+<section class="card">
+  <form method="get" class="toolbar no-print">
+    <input type="hidden" name="show" value="{{ show }}">
+    <div class="search-input">{% icon "search" 17 %}<input type="search" name="q" value="{{ q }}" placeholder="Tag, item, student name or ID, class…" aria-label="Search loans"></div>
+    {% if departments %}<select name="department" onchange="this.form.submit()" aria-label="Department"><option value="">All departments</option>
       {% for d in departments %}<option value="{{ d.pk }}"{% if department == d.pk|stringformat:"s" %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
-    </select></div>{% endif %}
-  <div><button type="submit">Search</button></div>
-</form>
-
-{% if groups %}
-  {% for class_group, rows in groups %}
-  <h2>{{ class_group }}</h2>
-  {% include "circulation/_checkout_table.html" with rows=rows %}
-  {% endfor %}
-{% elif page.object_list %}
-  {% include "circulation/_checkout_table.html" with rows=page %}
-{% else %}
-  <p class="muted">Nothing here.</p>
-{% endif %}
-{% include "partials/pagination.html" %}
+    </select>{% endif %}
+    {% if show == "overdue" %}<a href="{% querystring_with group='class' %}" class="btn ghost">{% icon "users" 16 %} Group by class</a>{% endif %}
+    <button type="submit" class="btn secondary">Search</button>
+  </form>
+  {% if groups %}
+    {% for class_group, rows in groups %}
+    <p class="form-section">{{ class_group }}</p>
+    {% include "circulation/_checkout_table.html" with rows=rows %}
+    {% endfor %}
+  {% elif page.object_list %}
+    {% include "circulation/_checkout_table.html" with rows=page %}
+  {% else %}
+    <p class="empty-state">{% if show == "overdue" %}{% icon "circle-check" 18 "text-ok" %} No overdue loans.{% else %}Nothing here.{% endif %}</p>
+  {% endif %}
+  {% include "partials/pagination.html" with noun="loans" %}
+</section>
 {% endblock %}

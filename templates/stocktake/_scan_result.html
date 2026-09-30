@@ -4,7 +4,7 @@
 <form class="count-form" hx-post="{% url 'stocktake:line_count' stocktake.pk line.pk %}" hx-target="#scan-result">
   <label for="scan-count" class="nowrap">Counted ({{ line.item.unit }})</label>
   <input type="number" id="scan-count" name="counted_quantity" step="any" min="0" required autofocus>
-  <button type="submit">Save count</button>
+  <button type="submit" class="btn">Save count</button>
 </form>
 <script>document.getElementById("scan-count")?.focus();</script>
 {% endif %}

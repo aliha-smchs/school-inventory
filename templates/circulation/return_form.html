@@ -1,17 +1,19 @@
-{% extends "base.html" %}{% load inventory_tags %}
+{% extends "base.html" %}{% load inventory_tags ui %}
 {% block title %}Return {{ item.tag }}{% endblock %}
 {% block content %}
-<div class="narrow">
-  <p style="margin:0"><a href="{{ item.get_absolute_url }}">← {{ item.tag }} · {{ item.name }}</a></p>
-  <h1>Return {% if item.is_license %}seat{% else %}{{ item.tag }}{% endif %}</h1>
-  <p>Lent to <strong>{{ checkout.borrower }}</strong> on {{ checkout.checked_out_at|date:"j M Y" }}{% if item.is_stock %} ({{ checkout.quantity|qty }} {{ item.unit }}){% endif %}{% if checkout.due_on %}, due {{ checkout.due_on|date:"j M Y" }}{% endif %}.</p>
-  <form method="post">{% csrf_token %}
-    <input type="hidden" name="next" value="{{ next }}">
-    {% include "partials/form_fields.html" %}
-    <div class="actions">
-      <button type="submit">Record return</button>
-      <a href="{{ item.get_absolute_url }}" class="secondary">Cancel</a>
-    </div>
-  </form>
+<div class="page-head">
+  <div>
+    <h1><a href="{{ item.get_absolute_url }}" class="back" aria-label="Back to {{ item.tag }}">{% icon "arrow-left" 22 %}</a> Return {% if item.is_license %}seat{% else %}{{ item.tag }}{% endif %}</h1>
+    <p class="sub">{{ item.name }}</p>
+  </div>
 </div>
+<form method="post" class="card form-narrow">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <p class="text-2" style="margin-top:0">Lent to <strong>{{ checkout.borrower }}</strong> on {{ checkout.checked_out_at|date:"M j, Y" }}{% if item.is_stock %} ({{ checkout.quantity|qty }} {{ item.unit }}){% endif %}{% if checkout.due_on %}, due {{ checkout.due_on|date:"M j, Y" }}{% endif %}.</p>
+  {% include "partials/form_fields.html" %}
+  <div class="form-foot">
+    <a href="{{ item.get_absolute_url }}" class="btn secondary">Cancel</a>
+    <button type="submit" class="btn">Record return</button>
+  </div>
+</form>
 {% endblock %}

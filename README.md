@@ -123,7 +123,7 @@ sudo inventory-manage createsuperuser
 The installer:
 
 - creates a system user `inventory` and the folder `/var/lib/it-inventory` (database, uploads, backups);
-- writes the settings to `/etc/it-inventory.env` (see `.env.example` for every option);
+- writes the settings to `/etc/it-inventory.env` (see `.env.example` for every option, e.g. `SCHOOL_NAME` shown in the sidebar and `CURRENCY_SYMBOL` for money, default ₱);
 - sets up the database, the standard departments and categories, and the services;
 - starts the app on **port 80** and a **daily backup** at 18:30.
 
@@ -186,7 +186,7 @@ To add HTTPS, put [Caddy](https://caddyserver.com/) in front and set `USE_HTTPS=
 
 ## For developers
 
-Django 5.2 + SQLite, server-rendered templates with a little [htmx](https://htmx.org/), and [Pico CSS](https://picocss.com/). There is no JavaScript build and no CDN: everything is served locally.
+Django 5.2 + SQLite, server-rendered templates with a little [htmx](https://htmx.org/), and [Pico CSS](https://picocss.com/) with a dark navy theme on top (`static/css/app.css`, colours as tokens on `:root`). There is no JavaScript build and no CDN: everything, including the [Inter](https://rsms.me/inter/) font and [Lucide](https://lucide.dev) icons (`core/icons.py`, `{% icon "name" %}`), is served locally. Dashboard charts are SVG drawn on the server (`reports/charts.py`).
 
 | App | Contents |
 |---|---|

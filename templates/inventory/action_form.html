@@ -1,17 +1,18 @@
-{% extends "base.html" %}{% load inventory_tags %}
+{% extends "base.html" %}{% load inventory_tags ui %}
 {% block title %}{{ title }} · {{ item.tag }}{% endblock %}
 {% block content %}
-<div class="narrow">
-  <p style="margin:0"><a href="{{ item.get_absolute_url }}">← {{ item.tag }} · {{ item.name }}</a></p>
-  <h1>{{ title }}</h1>
-  {% if intro %}<p>{{ intro }}</p>{% endif %}
-  {% if item.is_stock %}<p class="muted">On hand: {{ item.current_on_hand|qty }} {{ item.unit }}</p>{% endif %}
-  <form method="post"{% if multipart %} enctype="multipart/form-data"{% endif %}>{% csrf_token %}
-    {% include "partials/form_fields.html" %}
-    <div class="actions">
-      <button type="submit"{% if danger %} class="danger"{% endif %}>{{ button }}</button>
-      <a href="{{ item.get_absolute_url }}" class="secondary">Cancel</a>
-    </div>
-  </form>
+<div class="page-head">
+  <div>
+    <h1><a href="{{ item.get_absolute_url }}" class="back" aria-label="Back to {{ item.tag }}">{% icon "arrow-left" 22 %}</a> {{ title }}</h1>
+    <p class="sub">{{ item.tag }} · {{ item.name }}{% if item.is_stock %} · on hand {{ item.current_on_hand|qty }} {{ item.unit }}{% endif %}</p>
+  </div>
 </div>
+<form method="post" class="card form-narrow"{% if multipart %} enctype="multipart/form-data"{% endif %}>{% csrf_token %}
+  {% if intro %}<p class="text-2" style="margin-top:0">{{ intro }}</p>{% endif %}
+  {% include "partials/form_fields.html" %}
+  <div class="form-foot">
+    <a href="{{ item.get_absolute_url }}" class="btn secondary">Cancel</a>
+    <button type="submit" class="btn{% if danger %} danger{% endif %}">{{ button }}</button>
+  </div>
+</form>
 {% endblock %}

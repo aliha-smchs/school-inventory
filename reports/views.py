@@ -20,6 +20,7 @@ class Report:
     description: str
     build: Callable  # (request, today, start, end) -> (headers, rows); a row is (cells, url)
     dated: bool = False
+    icon: str = "file-text"
 
 
 def _item_url(item):
@@ -279,22 +280,36 @@ def consumption(request, today, start, end):
 
 
 REPORTS = {
-    "summary": Report("Department summary", "Items, purchase value and condition per category.", summary),
-    "low-stock": Report("Low stock", "Stock at or below its reorder level.", low_stock),
-    "expiring": Report("Expiring stock", "Lots expired or expiring soon (e.g. reagents).", expiring),
-    "overdue": Report("Overdue loans", "Loans past their due date.", overdue),
-    "repairs": Report("Open repairs", "Maintenance not yet closed.", repairs),
+    "summary": Report(
+        "Department summary", "Items, purchase value and condition per category.", summary, icon="chart-pie"
+    ),
+    "low-stock": Report("Low stock", "Stock at or below its reorder level.", low_stock, icon="package-minus"),
+    "expiring": Report(
+        "Expiring stock", "Lots expired or expiring soon (e.g. reagents).", expiring, icon="hourglass"
+    ),
+    "overdue": Report("Overdue loans", "Loans past their due date.", overdue, icon="clock-alert"),
+    "repairs": Report("Open repairs", "Maintenance not yet closed.", repairs, icon="wrench"),
     "not-seen": Report(
-        "Not seen recently", "Assets nobody has checked for a year — candidates for a search.", not_seen
+        "Not seen recently",
+        "Assets nobody has checked for a year — candidates for a search.",
+        not_seen,
+        icon="scan-line",
     ),
-    "warranty": Report("Warranty ending", "Assets whose warranty ends soon.", warranty),
+    "warranty": Report("Warranty ending", "Assets whose warranty ends soon.", warranty, icon="shield-check"),
     "service": Report(
-        f"{MaintenanceKind.SERVICE.label}s due", "Equipment due for servicing in 30 days.", service
+        f"{MaintenanceKind.SERVICE.label}s due",
+        "Equipment due for servicing in 30 days.",
+        service,
+        icon="calendar-clock",
     ),
-    "licences": Report("Licences expiring", "Software licences expiring soon.", licences),
-    "keys": Report("Key register", "Keys currently issued.", keys),
-    "disposals": Report("Disposals", "Items disposed of or written off.", disposals, dated=True),
-    "consumption": Report("Consumption", "Stock used and written off.", consumption, dated=True),
+    "licences": Report("Licences expiring", "Software licences expiring soon.", licences, icon="key-round"),
+    "keys": Report("Key register", "Keys currently issued.", keys, icon="key"),
+    "disposals": Report(
+        "Disposals", "Items disposed of or written off.", disposals, dated=True, icon="archive"
+    ),
+    "consumption": Report(
+        "Consumption", "Stock used and written off.", consumption, dated=True, icon="trending-down"
+    ),
 }
 
 
@@ -325,5 +340,13 @@ def report_detail(request, slug):
     return render(
         request,
         "reports/report.html",
-        {"report": report, "slug": slug, "headers": headers, "rows": rows, "start": start, "end": end},
+        {
+            "report": report,
+            "reports": REPORTS,
+            "slug": slug,
+            "headers": headers,
+            "rows": rows,
+            "start": start,
+            "end": end,
+        },
     )

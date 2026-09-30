@@ -1,28 +1,38 @@
-{% extends "base.html" %}{% load inventory_tags %}
+{% extends "base.html" %}{% load inventory_tags ui %}
 {% block title %}{{ report.title }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><p style="margin:0" class="no-print"><a href="{% url 'reports:index' %}">← Reports</a></p><h1>{{ report.title }}</h1><p class="sub">{{ report.description }}</p></div>
-  <div class="actions no-print">
-    <a href="{% querystring_with format='xlsx' %}" class="secondary">Excel</a>
-    <a href="{% querystring_with format='csv' %}" class="secondary">CSV</a>
-    <a href="javascript:window.print()" class="secondary">Print</a>
-  </div>
+  <div><h1>Inventory reports</h1><p class="sub">Generate and view inventory reports.</p></div>
 </div>
+<nav class="tabs no-print" aria-label="Reports">
+  {% for key, r in reports.items %}<a href="{% url 'reports:detail' key %}"{% if key == slug %} aria-current="page"{% endif %}>{% icon r.icon 16 %} {{ r.title }}</a>{% endfor %}
+</nav>
 {% if report.dated %}
-<form method="get" class="filters no-print">
-  <div><label for="start">From</label><input type="date" id="start" name="start" value="{{ start|date:'Y-m-d' }}"></div>
-  <div><label for="end">To</label><input type="date" id="end" name="end" value="{{ end|date:'Y-m-d' }}"></div>
-  <div><button type="submit">Update</button></div>
+<form method="get" class="card no-print">
+  <div class="toolbar" style="margin:0;align-items:flex-end">
+    <div class="field" style="margin:0"><label for="start">From</label><input type="date" id="start" name="start" value="{{ start|date:'Y-m-d' }}" style="margin:0"></div>
+    <div class="field" style="margin:0"><label for="end">To</label><input type="date" id="end" name="end" value="{{ end|date:'Y-m-d' }}" style="margin:0"></div>
+    <button type="submit" class="btn">Generate report</button>
+  </div>
 </form>
 {% endif %}
-{% if rows %}
-<div class="table-wrap"><table class="striped">
-  <thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
-  <tbody>{% for cells, url in rows %}
-    <tr>{% for cell in cells %}<td>{% if forloop.first and url %}<a href="{{ url }}">{{ cell }}</a>{% else %}{{ cell|cell }}{% endif %}</td>{% endfor %}</tr>
-  {% endfor %}</tbody>
-</table></div>
-<p class="muted">{{ rows|length }} row{{ rows|length|pluralize }}.</p>
-{% else %}<p class="muted">Nothing to report. 🎉</p>{% endif %}
+<section class="card">
+  <div class="card-head">
+    <div><h2>{{ report.title }} report</h2><small class="muted">{{ report.description }}{% if report.dated %} {{ start|date:"M j, Y" }} – {{ end|date:"M j, Y" }}.{% endif %}</small></div>
+    <div class="actions no-print">
+      <a href="{% querystring_with format='csv' %}" class="btn ghost">{% icon "file-down" 16 %} Export to CSV</a>
+      <a href="{% querystring_with format='xlsx' %}" class="btn ghost">{% icon "file-spreadsheet" 16 %} Excel</a>
+      <a href="javascript:window.print()" class="btn ghost">{% icon "printer" 16 %} Print</a>
+    </div>
+  </div>
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th class="num" style="width:3rem">#</th>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for cells, url in rows %}
+      <tr><td class="num muted">{{ forloop.counter }}</td>{% for c in cells %}<td>{% if forloop.first and url %}<a href="{{ url }}">{{ c }}</a>{% else %}{{ c|cell }}{% endif %}</td>{% endfor %}</tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <div class="card-foot"><span>{{ rows|length }} row{{ rows|length|pluralize }}</span></div>
+  {% else %}<p class="empty-state">{% icon "circle-check" 18 "text-ok" %} Nothing to report.</p>{% endif %}
+</section>
 {% endblock %}

@@ -19,14 +19,17 @@ class CheckoutForm(forms.Form):
         queryset=Person.objects.active(), required=False, widget=forms.HiddenInput
     )
     location = forms.ModelChoiceField(
-        queryset=Location.objects.filter(is_active=True), required=False, label="Room / location"
+        queryset=Location.objects.filter(is_active=True),
+        required=False,
+        label="Room / location",
+        empty_label="Select a room",
     )
     quantity = forms.DecimalField(min_value=Decimal("0.001"), initial=1)
     due_on = forms.DateField(
         required=False, widget=DateInput(), label="Due back", help_text="Empty = no due date."
     )
     condition_out = forms.ChoiceField(
-        choices=[("", "—")] + list(Condition.choices), required=False, label="Condition when lent"
+        choices=[("", "Not recorded")] + list(Condition.choices), required=False, label="Condition when lent"
     )
     note = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}))
 

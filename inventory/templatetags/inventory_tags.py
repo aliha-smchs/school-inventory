@@ -31,7 +31,7 @@ def qr_svg(item, scale=4, border=1):
 @register.simple_tag
 def status_badge(item):
     return format_html(
-        '<span class="badge {}">{}</span>', STATUS_CLASS.get(item.status, ""), item.get_status_display()
+        '<span class="pill {}">{}</span>', STATUS_CLASS.get(item.status, ""), item.get_status_display()
     )
 
 
@@ -70,13 +70,13 @@ def querystring_with(context, **kwargs):
 
 @register.filter
 def cell(value):
-    """Format a report cell: dates as '3 Mar 2026', decimals without trailing zeros."""
+    """Format a report cell: dates as 'Mar 3, 2026', decimals without trailing zeros."""
     if value is None:
         return ""
     if isinstance(value, datetime):
-        return date_format(timezone.localtime(value) if timezone.is_aware(value) else value, "j M Y H:i")
+        return date_format(timezone.localtime(value) if timezone.is_aware(value) else value, "M j, Y H:i")
     if isinstance(value, date):
-        return date_format(value, "j M Y")
+        return date_format(value, "M j, Y")
     if isinstance(value, Decimal):
         return qty(value)
     return value

@@ -46,7 +46,9 @@ CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 # Base URL encoded into QR labels. Labels are permanent, so set this to the
 # server's fixed hostname (e.g. http://inventory) before printing any.
 SITE_URL = env("SITE_URL", "http://localhost:8000").rstrip("/")
-SCHOOL_NAME = env("SCHOOL_NAME", "School Inventory")
+SCHOOL_NAME = env("SCHOOL_NAME", "Our School")
+# Shown in front of money amounts (purchase costs, total value).
+CURRENCY_SYMBOL = env("CURRENCY_SYMBOL", "₱")
 
 DATA_DIR = Path(env("DATA_DIR", BASE_DIR / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)

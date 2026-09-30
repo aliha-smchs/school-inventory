@@ -1,10 +1,12 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load ui %}
 {% block title %}Not found{% endblock %}
 {% block content %}
-<h1>{{ code }}</h1>
+<div class="page-head"><div><h1>{{ code }}</h1></div></div>
+<section class="card form-narrow">
 {% if other %}
-<p>This item belongs to <strong>{{ other.department.name }}</strong>, and you aren't a member of that department. Ask someone in {{ other.department.name }} for help.</p>
+<p style="margin:0">{% icon "info" 18 "text-info" %} This item belongs to <strong>{{ other.department.name }}</strong>, and you aren't a member of that department. Ask someone in {{ other.department.name }} for help.</p>
 {% else %}
-<p>No item has the tag <strong>{{ code }}</strong>. Check the label, or <a href="{% url 'inventory:item_list' %}?q={{ code|urlencode }}">search for it</a>.</p>
+<p style="margin:0">No item has the tag <strong>{{ code }}</strong>. Check the label, or <a href="{% url 'inventory:item_list' %}?q={{ code|urlencode }}">search for it</a>.</p>
 {% endif %}
+</section>
 {% endblock %}

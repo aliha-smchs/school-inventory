@@ -253,3 +253,9 @@ def test_sample_files_import_cleanly(settings, key):
     assert admin.has_role_anywhere(Role.HEAD)
     results = plan(IMPORTERS[key](admin), settings.BASE_DIR / "samples" / f"{key}.csv")
     assert not [r for r in results if r.errors], [(r.line, r.errors) for r in results if r.errors]
+
+
+def test_upload_page_lists_columns(client, setup):
+    client.force_login(setup["it_head"])
+    body = client.get(reverse("dataio:upload", args=["people"])).content.decode()
+    assert "external_id" in body and "Students &amp; staff" in body

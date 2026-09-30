@@ -1,44 +1,46 @@
-{% extends "base.html" %}{% load inventory_tags %}
+{% extends "base.html" %}{% load inventory_tags ui %}
 {% block title %}Check out {{ item.tag }}{% endblock %}
 {% block content %}
-<div class="narrow">
-  <p style="margin:0"><a href="{{ item.get_absolute_url }}">← {{ item.tag }} · {{ item.name }}</a></p>
-  <h1>{% if item.is_license %}Assign a seat{% elif item.is_stock %}Lend {{ item.name }}{% else %}Check out {{ item.tag }}{% endif %}</h1>
-  {% if item.is_stock %}<p class="muted">On hand: {{ item.current_on_hand|qty }} {{ item.unit }}</p>{% endif %}
-  {% if item.is_license %}<p class="muted">{{ item.seats_used }} of {{ item.seat_count|default:"unlimited" }} seats in use.</p>{% endif %}
-  <form method="post">{% csrf_token %}
-    <input type="hidden" name="next" value="{{ next }}">
-    {% include "partials/form_errors.html" %}
-    {% include "partials/field.html" with field=form.borrower_type %}
-
-    <div id="person-picker">
-      <label for="person-q">Borrower</label>
-      <input type="search" id="person-q" name="q" placeholder="Name, class or scan the ID card" autocomplete="off"
-             hx-get="{% url 'circulation:person_search' %}" hx-trigger="input changed delay:250ms, keyup[key=='Enter']" hx-target="#person-results"
-             onkeydown="if(event.key==='Enter'){event.preventDefault()}"
-             {% if not selected_person %}autofocus{% endif %}>
-      <div id="person-results" class="person-results">
-        {% if selected_person %}<label><input type="radio" name="person" value="{{ selected_person.pk }}" checked> {{ selected_person }} {% if selected_person.class_group %}<small class="muted">· {{ selected_person.class_group }}</small>{% endif %}</label>
-        {% else %}<small class="muted">Type to search, or scan a student card.</small>{% endif %}
-      </div>
-      {% if form.person.errors %}<small class="field-error">{{ form.person.errors|join:" " }}</small>{% endif %}
-      <small class="muted">Not listed? <a href="{% url 'circulation:person_create' %}" target="_blank">Add a person</a> (opens a new tab), then search again.</small>
-    </div>
-
-    <div id="location-picker">{% include "partials/field.html" with field=form.location wide=True %}</div>
-
-    <div class="form-grid" style="margin-top:1rem">
-      {% if form.quantity %}{% include "partials/field.html" with field=form.quantity %}{% endif %}
-      {% include "partials/field.html" with field=form.due_on %}
-      {% if form.condition_out %}{% include "partials/field.html" with field=form.condition_out %}{% endif %}
-      {% include "partials/field.html" with field=form.note %}
-    </div>
-    <div class="actions">
-      <button type="submit">{% if item.is_license %}Assign{% else %}Check out{% endif %}</button>
-      <a href="{{ item.get_absolute_url }}" class="secondary">Cancel</a>
-    </div>
-  </form>
+<div class="page-head">
+  <div>
+    <h1><a href="{{ item.get_absolute_url }}" class="back" aria-label="Back to {{ item.tag }}">{% icon "arrow-left" 22 %}</a>
+      {% if item.is_license %}Assign a seat{% elif item.is_stock %}Lend {{ item.name }}{% else %}Check out {{ item.tag }}{% endif %}</h1>
+    <p class="sub">{{ item.name }}{% if item.is_stock %} · on hand {{ item.current_on_hand|qty }} {{ item.unit }}{% endif %}{% if item.is_license %} · {{ item.seats_used }} of {{ item.seat_count|default:"unlimited" }} seats in use{% endif %}</p>
+  </div>
 </div>
+<form method="post" class="card form-narrow">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  {% include "partials/form_errors.html" %}
+  {% include "partials/field.html" with field=form.borrower_type %}
+
+  <div id="person-picker">
+    <label for="person-q">Borrower <span class="req" aria-hidden="true">*</span></label>
+    <div class="search-input" style="margin-bottom:0.5rem">{% icon "search" 17 %}
+      <input type="search" id="person-q" name="q" placeholder="Name, class, or scan the ID card" autocomplete="off"
+             hx-get="{% url 'circulation:person_search' %}" hx-trigger="input changed delay:250ms, keyup[key=='Enter']" hx-target="#person-results"
+             onkeydown="if(event.key==='Enter'){event.preventDefault()}"{% if not selected_person %} autofocus{% endif %}>
+    </div>
+    <div id="person-results" class="person-results">
+      {% if selected_person %}<label><input type="radio" name="person" value="{{ selected_person.pk }}" checked> {{ selected_person.full_name }}<small>{{ selected_person.get_kind_display }}{% if selected_person.external_id %} · {{ selected_person.external_id }}{% endif %}{% if selected_person.class_group %} · {{ selected_person.class_group }}{% endif %}</small></label>
+      {% else %}<small class="muted">Type to search, or scan a student card.</small>{% endif %}
+    </div>
+    {% if form.person.errors %}<small class="field-error">{{ form.person.errors|join:" " }}</small>{% endif %}
+    <small class="muted" style="display:block;margin-bottom:1rem">Not listed? <a href="{% url 'circulation:person_create' %}" target="_blank">Add a person</a> (opens a new tab), then search again.</small>
+  </div>
+
+  <div id="location-picker">{% include "partials/field.html" with field=form.location wide=True %}</div>
+
+  <div class="form-grid">
+    {% if form.quantity %}{% include "partials/field.html" with field=form.quantity %}{% endif %}
+    {% include "partials/field.html" with field=form.due_on %}
+    {% if form.condition_out %}{% include "partials/field.html" with field=form.condition_out %}{% endif %}
+    {% include "partials/field.html" with field=form.note %}
+  </div>
+  <div class="form-foot">
+    <a href="{{ item.get_absolute_url }}" class="btn secondary">Cancel</a>
+    <button type="submit" class="btn">{% if item.is_license %}Assign seat{% else %}Check out{% endif %}</button>
+  </div>
+</form>
 {% endblock %}
 {% block scripts %}
 <script>

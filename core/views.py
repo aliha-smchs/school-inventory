@@ -1,6 +1,7 @@
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -9,7 +10,7 @@ from django.views.decorators.http import require_GET
 from accounts.models import Role
 from circulation.models import Person
 from inventory.models import Item
-from reports import queries
+from reports import charts, queries
 
 from .scan import extract_tag
 
@@ -18,20 +19,36 @@ from .scan import extract_tag
 def dashboard(request):
     user = request.user
     today = timezone.localdate()
-    counts = queries.dashboard_counts(user, today)
     departments = list(queries.departments(user))
-    cards = [{"department": d, "counts": counts[d.pk]} for d in departments]
+    counts = queries.dashboard_counts(user, today)
     context = {
-        "cards": cards,
-        "overdue": queries.overdue_checkouts(user, today)[:8],
-        "expiring": queries.expiring_lots(user, today)[:8],
-        "low_stock": queries.low_stock(user)[:8],
-        "repairs": queries.open_maintenance(user)[:8],
-        "activity": queries.recent_activity(user),
         "today": today,
+        "stats": queries.dashboard_stats(user, today),
+        "bars": charts.activity_bars(queries.monthly_activity(user, today)),
+        "donut": charts.donut(queries.distribution(user)),
+        "transactions": queries.recent_transactions(user, limit=6),
+        "low_stock": queries.low_stock(user)[:6],
+        "overdue": queries.overdue_checkouts(user, today)[:6],
+        "expiring": queries.expiring_lots(user, today)[:6],
+        "department_rows": [{"department": d, "counts": counts[d.pk]} for d in departments]
+        if len(departments) > 1
+        else [],
         "no_departments": not departments,
     }
     return render(request, "core/dashboard.html", context)
+
+
+ACTIVITY_KINDS = {"loan": "Loans", "return": "Returns", "stock": "Stock movements"}
+
+
+@require_GET
+def activity(request):
+    """Everything that happened recently: loans, returns, stock in/out."""
+    kind = request.GET.get("kind")
+    kind = kind if kind in ACTIVITY_KINDS else None
+    events = queries.recent_transactions(request.user, limit=500, kind=kind)
+    page = Paginator(events, 50).get_page(request.GET.get("page"))
+    return render(request, "core/activity.html", {"page": page, "kind": kind, "kinds": ACTIVITY_KINDS})
 
 
 @require_GET

@@ -1,35 +1,37 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load ui %}
 {% block title %}Check import{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Check the import</h1><p class="sub">{{ info.name }} · {{ total }} row{{ total|pluralize }}</p></div>
+  <div><h1><a href="{% url 'dataio:upload' key %}" class="back" aria-label="Back">{% icon "arrow-left" 22 %}</a> Check the import</h1><p class="sub">{{ info.name }} · {{ total }} row{{ total|pluralize }}</p></div>
+  {% if not has_errors and to_apply %}
+  <form method="post" class="actions">{% csrf_token %}
+    <a href="{% url 'dataio:upload' key %}" class="btn secondary">Cancel</a>
+    <button type="submit" class="btn">{% icon "check" 16 %} Import {{ to_apply }} row{{ to_apply|pluralize }}</button>
+  </form>
+  {% endif %}
 </div>
-<p>
-  <span class="badge ok">{{ counts.create|default:0 }} new</span>
-  <span class="badge info">{{ counts.update|default:0 }} to update</span>
-  <span class="badge">{{ counts.unchanged|default:0 }} unchanged</span>
-  {% if has_errors %}<span class="badge bad">{{ counts.error }} with errors</span>{% endif %}
-</p>
+<div class="stats">
+  <div class="card stat">{% icon "package-plus" 40 "stat-icon tint-blue" %}<div><div class="label">New</div><div class="value">{{ counts.create|default:0 }}</div></div></div>
+  <div class="card stat">{% icon "pencil" 40 "stat-icon tint-indigo" %}<div><div class="label">To update</div><div class="value">{{ counts.update|default:0 }}</div></div></div>
+  <div class="card stat">{% icon "check" 40 "stat-icon tint-sky" %}<div><div class="label">Unchanged</div><div class="value">{{ counts.unchanged|default:0 }}</div></div></div>
+  <div class="card stat">{% icon "triangle-alert" 40 "stat-icon tint-amber" %}<div><div class="label">With errors</div><div class="value{% if has_errors %} text-bad{% endif %}">{{ counts.error|default:0 }}</div></div></div>
+</div>
 {% if has_errors %}
-<p class="flash error">Fix the rows marked in red in your spreadsheet and upload it again. Nothing has been imported.</p>
-{% elif to_apply %}
-<form method="post">{% csrf_token %}
-  <div class="actions">
-    <button type="submit">Import {{ to_apply }} row{{ to_apply|pluralize }}</button>
-    <a href="{% url 'dataio:upload' key %}" class="secondary">Cancel</a>
-  </div>
-</form>
-{% else %}
-<p>Everything in this file is already up to date.</p>
+<p class="flash error">{% icon "circle-alert" 18 %} Fix the rows marked in red in your spreadsheet and upload it again. Nothing has been imported.</p>
+{% elif not to_apply %}
+<p class="flash">{% icon "info" 18 %} Everything in this file is already up to date.</p>
 {% endif %}
 {% if results %}
-<div class="table-wrap"><table>
-  <thead><tr><th>Row</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
-  <tbody>{% for r in results %}
-    <tr class="row-{{ r.action }}"><td class="num">{{ r.line }}</td><td>{{ r.action }}</td><td>{{ r.label }}</td>
-      <td>{% if r.errors %}{{ r.errors|join:" " }}{% elif r.changes %}{{ r.changes|join:", " }}{% endif %}</td></tr>
-  {% endfor %}</tbody>
-</table></div>
+<section class="card">
+  <div class="table-wrap"><table>
+    <thead><tr><th class="num">Row</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
+    <tbody>{% for r in results %}
+      <tr class="row-{{ r.action }}"><td class="num">{{ r.line }}</td>
+        <td>{% if r.action == "create" %}<span class="pill ok">New</span>{% elif r.action == "update" %}<span class="pill info">Update</span>{% else %}<span class="pill bad">Error</span>{% endif %}</td>
+        <td>{{ r.label }}</td>
+        <td>{% if r.errors %}{{ r.errors|join:" " }}{% elif r.changes %}{{ r.changes|join:", " }}{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
 {% endif %}
-<p><a href="{% url 'dataio:upload' key %}">Upload a different file</a></p>
 {% endblock %}

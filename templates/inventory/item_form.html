@@ -1,13 +1,14 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load ui %}
 {% block title %}{% if item %}Edit {{ item.tag }}{% else %}Add {{ kind.label|lower }}{% endif %}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>{% if item %}Edit {{ item.tag }}{% else %}Add {{ kind.label|lower }}{% endif %}</h1>
-    {% if item %}<p class="sub">{{ item.name }}</p>{% endif %}
+    <h1><a href="{% if item %}{{ item.get_absolute_url }}{% else %}{% url 'inventory:item_create_choose' %}{% endif %}" class="back" aria-label="Back">{% icon "arrow-left" 22 %}</a>
+      {% if item %}Edit {{ item.tag }}{% else %}Add {{ kind.label|lower }}{% endif %}</h1>
+    <p class="sub">{% if item %}{{ item.name }}{% else %}Fill in the details to add a new inventory item.{% endif %}</p>
   </div>
 </div>
-<form method="post">{% csrf_token %}
+<form method="post" class="card form-narrow">{% csrf_token %}
   {% include "partials/form_errors.html" %}
   <div class="form-grid">
     {% for field in form.main_bound_fields %}
@@ -16,29 +17,28 @@
           <label for="{{ field.id_for_label }}">{{ field.label }} <span class="req" aria-hidden="true">*</span></label>
           <select name="{{ field.html_name }}" id="{{ field.id_for_label }}" required
                   hx-get="{% url 'inventory:spec_fields' %}" hx-target="#spec-fields" hx-trigger="change">
-            {% for value, label in field.field.choices %}<option value="{{ value }}"{% if value|stringformat:"s" == field.value|stringformat:"s" %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            {% for value, label in field.field.choices %}<option value="{{ value }}"{% if value|stringformat:"s" == field.value|stringformat:"s" %} selected{% endif %}>{% if not value %}Select category{% else %}{{ label }}{% endif %}</option>{% endfor %}
           </select>
-          {% if field.errors %}<small class="field-error">{{ field.errors|join:" " }}</small>{% else %}<small class="muted">Missing a category? Ask the administrator.</small>{% endif %}
+          {% if field.errors %}<small class="field-error">{{ field.errors|join:" " }}</small>{% else %}<small>Missing a category? Ask the administrator.</small>{% endif %}
         </div>
       {% else %}{% include "partials/field.html" %}{% endif %}
     {% endfor %}
   </div>
-  <fieldset>
-    <div id="spec-fields" class="form-grid">{% for field in form.spec_bound_fields %}{% include "partials/field.html" %}{% endfor %}</div>
-  </fieldset>
+  <div id="spec-fields" class="form-grid">{% for field in form.spec_bound_fields %}{% include "partials/field.html" %}{% endfor %}</div>
   {% if stock_form %}
-  <h2>Opening stock <small class="muted">(optional)</small></h2>
-  {% include "partials/form_fields.html" with form=stock_form %}
+  <p class="form-section">Opening stock (optional)</p>
+  {% include "partials/form_errors.html" with form=stock_form %}
+  <div class="form-grid">{% for field in stock_form %}{% include "partials/field.html" %}{% endfor %}</div>
   {% endif %}
   {% if bulk_form %}
-  <details {% if bulk_form.serials.value %}open{% endif %}>
-    <summary>Adding several identical assets?</summary>
-    {% include "partials/form_fields.html" with form=bulk_form %}
+  <details {% if bulk_form.serials.value %}open{% endif %} style="margin-top:0.5rem">
+    <summary class="text-2">Adding several identical assets?</summary>
+    {% for field in bulk_form %}{% include "partials/field.html" with wide=True %}{% endfor %}
   </details>
   {% endif %}
-  <div class="actions">
-    <button type="submit">{% if item %}Save changes{% else %}Add{% endif %}</button>
-    <a href="{% if item %}{{ item.get_absolute_url }}{% else %}{% url 'inventory:item_list' %}{% endif %}" class="secondary">Cancel</a>
+  <div class="form-foot">
+    <a href="{% if item %}{{ item.get_absolute_url }}{% else %}{% url 'inventory:item_list' %}{% endif %}" class="btn secondary">Cancel</a>
+    <button type="submit" class="btn">{% if item %}Save changes{% else %}Save item{% endif %}</button>
   </div>
 </form>
 {% endblock %}

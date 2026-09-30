@@ -1,2 +1,2 @@
-{% if form.non_field_errors %}<div class="form-errors" role="alert">{% for e in form.non_field_errors %}<p style="margin:0">{{ e }}</p>{% endfor %}</div>{% endif %}
+{% load ui %}{% if form.non_field_errors %}<div class="form-errors" role="alert">{% for e in form.non_field_errors %}<p>{% icon "circle-alert" 16 %} {{ e }}</p>{% endfor %}</div>{% endif %}
 {% for field in form.hidden_fields %}{% if field.errors %}<div class="form-errors" role="alert">{{ field.label }}: {{ field.errors|join:" " }}</div>{% endif %}{% endfor %}

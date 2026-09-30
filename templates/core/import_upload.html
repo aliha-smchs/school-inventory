@@ -1,32 +1,31 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load ui %}
 {% block title %}Import {{ importer.title|lower }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Import {{ importer.title|lower }}</h1><p class="sub">Upload a spreadsheet, check the preview, then confirm. Nothing changes until you confirm.</p></div>
+  <div><h1>Import</h1><p class="sub">Upload a spreadsheet, check the preview, then confirm. Nothing changes until you confirm.</p></div>
 </div>
-<nav><ul>
-  <li><a href="{% url 'dataio:upload' 'items' %}" {% if key == "items" %}aria-current="page"{% endif %}>Items</a></li>
-  <li><a href="{% url 'dataio:upload' 'people' %}" {% if key == "people" %}aria-current="page"{% endif %}>Students &amp; staff</a></li>
-  <li><a href="{% url 'dataio:upload' 'checkouts' %}" {% if key == "checkouts" %}aria-current="page"{% endif %}>Loans</a></li>
-</ul></nav>
-<div class="panels">
-  <article>
-    <form method="post" enctype="multipart/form-data">{% csrf_token %}
-      <label for="file">Spreadsheet (.xlsx or .csv)</label>
-      <input type="file" id="file" name="file" accept=".csv,.xlsx" required>
-      {% if key == "people" %}
-        <label for="default_kind">People without a “kind” column are</label>
-        <select id="default_kind" name="default_kind">{% for value, label in person_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
-        <label><input type="checkbox" name="deactivate_missing"> Mark people who are <em>not</em> in this file as inactive (e.g. students who have left)</label>
-      {% endif %}
-      <button type="submit">Upload and preview</button>
-    </form>
-    <p><a href="{% url 'dataio:sample' key %}">Download an example file</a>{% if key == "items" %} · or <a href="{% url 'inventory:item_export' %}?format=xlsx">export existing items</a>, edit them in Excel and import them back{% endif %}.</p>
-  </article>
-  <article>
-    <h2>Columns</h2>
-    <p class="muted">Column names are case-insensitive; spaces become underscores. Extra columns are ignored.</p>
-    <dl class="facts">{% for name, text in importer.help_columns %}<dt class="mono">{{ name }}</dt><dd>{{ text }}</dd>{% endfor %}</dl>
-  </article>
+<nav class="tabs" aria-label="What to import">
+  <a href="{% url 'dataio:upload' 'items' %}" {% if key == "items" %}aria-current="page"{% endif %}>{% icon "package" 16 %} Items</a>
+  <a href="{% url 'dataio:upload' 'people' %}" {% if key == "people" %}aria-current="page"{% endif %}>{% icon "users" 16 %} Students &amp; staff</a>
+  <a href="{% url 'dataio:upload' 'checkouts' %}" {% if key == "checkouts" %}aria-current="page"{% endif %}>{% icon "arrow-left-right" 16 %} Loans</a>
+</nav>
+<div class="grid-2" style="align-items:start">
+  <form method="post" enctype="multipart/form-data" class="card" style="margin:0">{% csrf_token %}
+    <div class="card-head"><h2>{% icon "file-up" 20 %} Upload {{ importer.title|lower }}</h2></div>
+    <label for="file">Spreadsheet (.xlsx or .csv) <span class="req">*</span></label>
+    <input type="file" id="file" name="file" accept=".csv,.xlsx" required>
+    {% if key == "people" %}
+      <label for="default_kind">People without a “kind” column are</label>
+      <select id="default_kind" name="default_kind">{% for value, label in person_kinds %}<option value="{{ value }}"{% if value == "student" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <label><input type="checkbox" name="deactivate_missing"> Mark people who are <em>not</em> in this file as inactive (e.g. students who have left)</label>
+    {% endif %}
+    <p class="text-2 small"><a href="{% url 'dataio:sample' key %}">{% icon "download" 14 %} Download an example file</a>{% if key == "items" %} · or <a href="{% url 'inventory:item_export' %}?format=xlsx">export existing items</a>, edit them in Excel and import them back{% endif %}.</p>
+    <div class="form-foot"><button type="submit" class="btn">{% icon "upload" 16 %} Upload and preview</button></div>
+  </form>
+  <section class="card" style="margin:0">
+    <div class="card-head"><h2>Columns</h2></div>
+    <p class="muted small" style="margin-top:0">Column names are case-insensitive; spaces become underscores. Extra columns are ignored.</p>
+    <dl class="facts">{% for name, text in importer.help_columns %}<dt class="mono">{{ name }}</dt><dd class="text-2">{{ text }}</dd>{% endfor %}</dl>
+  </section>
 </div>
 {% endblock %}

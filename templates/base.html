@@ -1,71 +1,84 @@
-{% load static django_htmx %}<!doctype html>
-<html lang="en">
+{% load static django_htmx ui %}<!doctype html>
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230172ad'/%3E%3Cpath d='M4 5h8v2H4zm0 4h8v2H4z' fill='white'/%3E%3C/svg%3E">
-  <title>{% block title %}{{ SCHOOL_NAME }}{% endblock %} · Inventory</title>
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563eb' stroke='%236ea8ff' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M12 2 2 7l10 5 10-5z'/%3E%3Cpath d='m2 12 10 5 10-5M2 17l10 5 10-5' fill='none'/%3E%3C/svg%3E">
+  <title>{% block title %}Dashboard{% endblock %} · School Inventory</title>
   <link rel="stylesheet" href="{% static 'vendor/pico.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {% block head %}{% endblock %}
   {% htmx_script %}
+  <script src="{% static 'js/app.js' %}" defer></script>
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 {% if user.is_authenticated %}
-<header class="site-header">
-  <nav class="container-fluid">
-    <ul>
-      <li><a href="{% url 'dashboard' %}" class="brand"><strong>{{ SCHOOL_NAME }}</strong></a></li>
-    </ul>
-    <ul class="nav-scan">
-      <li>
-        <form action="{% url 'scan' %}" method="get" role="search">
-          <input type="search" name="q" placeholder="Scan tag or search…" aria-label="Scan a tag or search" autocomplete="off">
-          <button type="submit">Go</button>
-        </form>
-      </li>
-    </ul>
-    <ul>
-      <li>
-        <details class="dropdown">
-          <summary>{{ user.get_short_name|default:user.username }}</summary>
-          <ul dir="rtl">
-            <li><a href="{% url 'password_change' %}">Change password</a></li>
-            {% if nav.admin %}<li><a href="{% url 'admin:index' %}">Admin settings</a></li>{% endif %}
-            <li>
-              <form action="{% url 'logout' %}" method="post" class="inline">{% csrf_token %}
-                <button type="submit" class="link">Log out</button>
-              </form>
-            </li>
-          </ul>
-        </details>
-      </li>
-    </ul>
-  </nav>
-  <nav class="container-fluid main-nav" aria-label="Main">
-    {% with section=request.resolver_match.app_name name=request.resolver_match.url_name %}
-    <ul>
-      <li><a href="{% url 'dashboard' %}" {% if name == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a></li>
-      <li><a href="{% url 'inventory:item_list' %}" {% if section == 'inventory' %}aria-current="page"{% endif %}>Items</a></li>
-      <li><a href="{% url 'circulation:checkout_list' %}" {% if section == 'circulation' and 'person' not in name %}aria-current="page"{% endif %}>Loans</a></li>
-      {% if nav.staff %}<li><a href="{% url 'circulation:person_list' %}" {% if 'person' in name %}aria-current="page"{% endif %}>People</a></li>{% endif %}
-      <li><a href="{% url 'stocktake:list' %}" {% if section == 'stocktake' %}aria-current="page"{% endif %}>Stock-takes</a></li>
-      <li><a href="{% url 'reports:index' %}" {% if section == 'reports' %}aria-current="page"{% endif %}>Reports</a></li>
-      {% if nav.head %}<li><a href="{% url 'dataio:upload' 'items' %}" {% if section == 'dataio' %}aria-current="page"{% endif %}>Import</a></li>{% endif %}
-    </ul>
-    {% endwith %}
-  </nav>
-</header>
-{% endif %}
-<main class="container">
-  {% if messages %}
-  <div class="messages" role="status">
-    {% for message in messages %}<p class="flash {{ message.tags }}">{{ message }}</p>{% endfor %}
+{% with section=request.resolver_match.app_name name=request.resolver_match.url_name %}
+<div class="app">
+  <aside class="sidebar" aria-label="Main menu">
+    <a href="{% url 'dashboard' %}" class="brand">{% icon "layers" 34 "logo" %}<span>School Inventory</span></a>
+    <nav class="side-nav">
+      <a href="{% url 'dashboard' %}" {% if name == 'dashboard' %}aria-current="page"{% endif %}>{% icon "layout-dashboard" 20 %} Dashboard</a>
+      <a href="{% url 'inventory:item_list' %}" {% if section == 'inventory' %}aria-current="page"{% endif %}>{% icon "package" 20 %} Items</a>
+      <a href="{% url 'circulation:checkout_list' %}" {% if section == 'circulation' and 'person' not in name %}aria-current="page"{% endif %}>{% icon "arrow-left-right" 20 %} Loans{% if alerts.overdue %}<span class="count" title="Overdue">{{ alerts.overdue }}</span>{% endif %}</a>
+      {% if nav.staff %}<a href="{% url 'circulation:person_list' %}" {% if 'person' in name %}aria-current="page"{% endif %}>{% icon "users" 20 %} People</a>{% endif %}
+      <a href="{% url 'activity' %}" {% if name == 'activity' %}aria-current="page"{% endif %}>{% icon "history" 20 %} Activity</a>
+      <a href="{% url 'stocktake:list' %}" {% if section == 'stocktake' %}aria-current="page"{% endif %}>{% icon "clipboard-check" 20 %} Stock-takes</a>
+      <a href="{% url 'reports:index' %}" {% if section == 'reports' %}aria-current="page"{% endif %}>{% icon "chart-column" 20 %} Reports</a>
+      {% if nav.head %}<a href="{% url 'dataio:upload' 'items' %}" {% if section == 'dataio' %}aria-current="page"{% endif %}>{% icon "upload" 20 %} Import</a>{% endif %}
+      {% if nav.admin %}<a href="{% url 'admin:index' %}">{% icon "settings" 20 %} Settings</a>{% endif %}
+    </nav>
+    <div class="sidebar-school">
+      {% include "partials/school_art.html" %}
+      <strong>{{ SCHOOL_NAME }}</strong>
+      <small>Inventory Management System</small>
+    </div>
+  </aside>
+  <div class="scrim" data-nav-close></div>
+
+  <div class="main-col">
+    <header class="topbar">
+      <button type="button" class="icon-btn menu-btn" data-nav-toggle aria-label="Open menu">{% icon "menu" 22 %}</button>
+      <form action="{% url 'scan' %}" method="get" role="search" class="search">
+        {% icon "search" 18 %}
+        <input type="search" name="q" placeholder="Search items, tags, serials, students… or scan a label" aria-label="Search or scan" autocomplete="off"{% if name == 'dashboard' %} autofocus{% endif %}>
+      </form>
+      <div class="spacer"></div>
+      <details class="dropdown plain">
+        <summary class="icon-btn" aria-label="Alerts{% if alerts.total %}: {{ alerts.total }}{% endif %}">{% icon "bell" 21 %}{% if alerts.total %}<span class="dot"></span>{% endif %}</summary>
+        <ul dir="rtl" class="notif-list">
+          {% for a in alerts.rows %}<li dir="ltr"><a href="{{ a.url }}"><span>{% icon a.icon 16 %} {{ a.label }}</span> <span class="pill {% if 'Overdue' in a.label %}bad{% else %}warn{% endif %}">{{ a.count }}</span></a></li>
+          {% empty %}<li dir="ltr" class="empty">{% icon "circle-check" 16 "text-ok" %} Nothing needs attention.</li>{% endfor %}
+        </ul>
+      </details>
+      <details class="dropdown plain">
+        <summary class="user-chip">
+          <span class="avatar" aria-hidden="true">{{ user|initials }}</span>
+          <span class="who"><strong>{{ user.get_full_name|default:user.username }}</strong><small>{{ user|role_label }}</small></span>
+        </summary>
+        <ul dir="rtl">
+          <li dir="ltr"><a href="{% url 'password_change' %}">{% icon "key-round" 16 %} Change password</a></li>
+          {% if nav.admin %}<li dir="ltr"><a href="{% url 'admin:index' %}">{% icon "settings" 16 %} Admin settings</a></li>{% endif %}
+          <li dir="ltr"><form action="{% url 'logout' %}" method="post" class="inline">{% csrf_token %}<button type="submit" class="link">{% icon "log-out" 16 %} Log out</button></form></li>
+        </ul>
+      </details>
+    </header>
+
+    <main class="content">
+      {% if messages %}
+      <div class="messages" role="status">
+        {% for message in messages %}<p class="flash {{ message.tags }}">{% if message.tags == "success" %}{% icon "circle-check" 18 %}{% elif message.tags == "error" %}{% icon "circle-alert" 18 %}{% else %}{% icon "info" 18 %}{% endif %}<span>{{ message }}</span></p>{% endfor %}
+      </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
   </div>
-  {% endif %}
-  {% block content %}{% endblock %}
-</main>
+</div>
+{% endwith %}
+{% else %}
+{% block bare %}{% endblock %}
+{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>
