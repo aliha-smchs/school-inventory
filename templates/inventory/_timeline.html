@@ -1,0 +1,8 @@
+{% if events %}
+<ul class="timeline">
+{% for e in events %}
+  <li class="{{ e.kind }}"><span class="when">{{ e.when|date:"j M Y, H:i" }} · {{ e.who }}</span><br>{{ e.title }}
+    {% if e.details %}<ul>{% for d in e.details %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}</li>
+{% endfor %}
+</ul>
+{% else %}<p class="muted">No history yet.</p>{% endif %}

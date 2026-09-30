@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{% if person %}Edit {{ person.full_name }}{% else %}Add person{% endif %}{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>{% if person %}Edit {{ person.full_name }}{% else %}Add a person{% endif %}</h1>
+  <form method="post">{% csrf_token %}
+    {% include "partials/form_fields.html" %}
+    <div class="actions">
+      <button type="submit">Save</button>
+      <a href="{% if person %}{{ person.get_absolute_url }}{% else %}{% url 'circulation:person_list' %}{% endif %}" class="secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

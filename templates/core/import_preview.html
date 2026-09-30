@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Check import{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Check the import</h1><p class="sub">{{ info.name }} · {{ total }} row{{ total|pluralize }}</p></div>
+</div>
+<p>
+  <span class="badge ok">{{ counts.create|default:0 }} new</span>
+  <span class="badge info">{{ counts.update|default:0 }} to update</span>
+  <span class="badge">{{ counts.unchanged|default:0 }} unchanged</span>
+  {% if has_errors %}<span class="badge bad">{{ counts.error }} with errors</span>{% endif %}
+</p>
+{% if has_errors %}
+<p class="flash error">Fix the rows marked in red in your spreadsheet and upload it again. Nothing has been imported.</p>
+{% elif to_apply %}
+<form method="post">{% csrf_token %}
+  <div class="actions">
+    <button type="submit">Import {{ to_apply }} row{{ to_apply|pluralize }}</button>
+    <a href="{% url 'dataio:upload' key %}" class="secondary">Cancel</a>
+  </div>
+</form>
+{% else %}
+<p>Everything in this file is already up to date.</p>
+{% endif %}
+{% if results %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Row</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
+  <tbody>{% for r in results %}
+    <tr class="row-{{ r.action }}"><td class="num">{{ r.line }}</td><td>{{ r.action }}</td><td>{{ r.label }}</td>
+      <td>{% if r.errors %}{{ r.errors|join:" " }}{% elif r.changes %}{{ r.changes|join:", " }}{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+<p><a href="{% url 'dataio:upload' key %}">Upload a different file</a></p>
+{% endblock %}

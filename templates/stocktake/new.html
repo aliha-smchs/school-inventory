@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Start a stock-take{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Start a stock-take</h1>
+  <p>This makes a checklist of the department's items (except licences). Staff then scan labels or tick items off, and enter counts for stock. A department can have one stock-take in progress at a time.</p>
+  <form method="post">{% csrf_token %}
+    {% include "partials/form_fields.html" %}
+    <button type="submit">Start</button>
+  </form>
+</div>
+{% endblock %}

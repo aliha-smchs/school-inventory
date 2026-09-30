@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% load inventory_tags %}
+{% block title %}Loans{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Loans</h1></div>
+  <div class="actions">
+    <a href="{% querystring_with format='xlsx' page='' %}" class="secondary">Export Excel</a>
+    {% if show == "overdue" %}<a href="{% querystring_with group='class' %}">Group by class (for printing)</a>{% endif %}
+    {% if nav.staff %}<a href="{% url 'dataio:upload' 'checkouts' %}">Bulk check-out from a spreadsheet</a>{% endif %}
+  </div>
+</div>
+<form method="get" class="filters no-print">
+  <div class="grow"><label for="q">Search</label><input type="search" id="q" name="q" value="{{ q }}" placeholder="Tag, name, student ID, class…"></div>
+  <div><label for="show">Show</label>
+    <select id="show" name="show" onchange="this.form.submit()">
+      <option value="open"{% if show == "open" %} selected{% endif %}>On loan now</option>
+      <option value="overdue"{% if show == "overdue" %} selected{% endif %}>Overdue</option>
+      <option value="returned"{% if show == "returned" %} selected{% endif %}>Returned</option>
+      <option value="all"{% if show == "all" %} selected{% endif %}>All</option>
+    </select></div>
+  {% if departments %}<div><label for="department">Department</label>
+    <select id="department" name="department" onchange="this.form.submit()"><option value="">All</option>
+      {% for d in departments %}<option value="{{ d.pk }}"{% if department == d.pk|stringformat:"s" %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+    </select></div>{% endif %}
+  <div><button type="submit">Search</button></div>
+</form>
+
+{% if groups %}
+  {% for class_group, rows in groups %}
+  <h2>{{ class_group }}</h2>
+  {% include "circulation/_checkout_table.html" with rows=rows %}
+  {% endfor %}
+{% elif page.object_list %}
+  {% include "circulation/_checkout_table.html" with rows=page %}
+{% else %}
+  <p class="muted">Nothing here.</p>
+{% endif %}
+{% include "partials/pagination.html" %}
+{% endblock %}

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Run a Django management command as the service user with the server settings loaded.
+#   sudo inventory-manage createsuperuser
+#   sudo inventory-manage backup_db
+set -euo pipefail
+APP_DIR=/opt/it-inventory
+ENV_FILE=/etc/it-inventory.env
+exec runuser -u inventory -- bash -c "set -a; . '$ENV_FILE'; set +a; cd '$APP_DIR' && exec .venv/bin/python manage.py \"\$@\"" -- "$@"

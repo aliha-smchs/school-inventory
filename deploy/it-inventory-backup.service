@@ -1,0 +1,15 @@
+[Unit]
+Description=Back up the school inventory database
+
+[Service]
+Type=oneshot
+User=inventory
+Group=inventory
+WorkingDirectory=/opt/it-inventory
+EnvironmentFile=/etc/it-inventory.env
+ExecStart=/opt/it-inventory/.venv/bin/python manage.py backup_db --keep 30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/it-inventory

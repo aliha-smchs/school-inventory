@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily backup of the school inventory
+
+[Timer]
+OnCalendar=*-*-* 18:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

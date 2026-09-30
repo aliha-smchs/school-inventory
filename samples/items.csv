@@ -1,0 +1,5 @@
+tag,department,category,kind,name,condition,location,serial_number,manufacturer,model,supplier,funding_source,purchase_date,purchase_cost,warranty_until,unit,reorder_level,quantity,lot_number,expiry_date,spec:cas_number,spec:hazard
+,IT,Chromebooks,asset,Chromebook Acer 314,good,Library,NXK4A00123,Acer,C934,EduTech Ltd,Grant 2025,2025-08-20,289.00,2027-08-20,,,,,,,
+OLD-0042,IT,Projectors & displays,asset,Epson EB-W51 projector,fair,Room 103,EPW51-0777,Epson,EB-W51,,,2021-02-01,,,,,,,,,
+,SCI,Chemical reagents,stock,Sodium hydroxide 0.1 M,,Chemical Store,,,,LabSupply Co,,,,,mL,250,1000,NAOH-2409,2027-03-31,1310-73-2,Corrosive
+,PE,Balls & small equipment,stock,Basketball size 7,,Gym,,Spalding,,,,,,,each,5,18,,,,

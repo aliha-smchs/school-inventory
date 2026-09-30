@@ -1,0 +1,52 @@
+{% load static inventory_tags %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Labels · {{ SCHOOL_NAME }}</title>
+  <link rel="stylesheet" href="{% static 'css/labels.css' %}">
+  <style>
+    @page { size: {{ preset.page_width }}mm {{ preset.page_height }}mm; margin: 0; }
+    :root {
+      --page-w: {{ preset.page_width }}mm; --page-h: {{ preset.page_height }}mm;
+      --cols: {{ preset.columns }}; --rows: {{ preset.rows }};
+      --label-w: {{ preset.label_width }}mm; --label-h: {{ preset.label_height }}mm;
+      --top: {{ preset.margin_top }}mm; --left: {{ preset.margin_left }}mm;
+      --gap-x: {{ preset.gap_x }}mm; --gap-y: {{ preset.gap_y }}mm;
+    }
+  </style>
+</head>
+<body class="preset-{{ preset.key }}">
+  <form class="controls" method="get">
+    {% for key, values in request.GET.lists %}{% if key != "preset" and key != "skip" %}{% for v in values %}<input type="hidden" name="{{ key }}" value="{{ v }}">{% endfor %}{% endif %}{% endfor %}
+    <strong>{{ count }} label{{ count|pluralize }}</strong>
+    <label>Sheet <select name="preset" onchange="this.form.submit()">
+      {% for p in presets %}<option value="{{ p.key }}"{% if p.key == preset.key %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+    </select></label>
+    {% if not preset.roll %}<label>Skip first <input type="number" name="skip" value="{{ skip }}" min="0" max="{{ preset.per_page|add:'-1' }}" style="width:4rem"> labels</label>{% endif %}
+    <button type="submit">Update</button>
+    <button type="button" onclick="window.print()">Print</button>
+    <span class="hint">Print at 100% scale ("Actual size"), no margins, no headers/footers.</span>
+    <a href="javascript:history.back()">Back</a>
+  </form>
+  <form class="controls" method="post">{% csrf_token %}
+    <button type="submit">Mark these as printed</button>
+    <span class="hint">Lets you filter by “label not printed” later.</span>
+  </form>
+  {% for page in pages %}
+  <section class="sheet">
+    {% for item in page %}
+    <div class="label">{% if item %}
+      <div class="qr">{% qr_svg item 2 0 %}</div>
+      <div class="text">
+        <div class="school">{{ SCHOOL_NAME }}</div>
+        <div class="tag">{{ item.tag }}</div>
+        <div class="name">{{ item.name|truncatechars:40 }}</div>
+        <div class="dept">{{ item.department.name }}</div>
+      </div>
+    {% endif %}</div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</body>
+</html>

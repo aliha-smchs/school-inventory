@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<article class="narrow" style="margin: 3rem auto; max-width: 26rem;">
+  <header><h1 style="margin:0">{{ SCHOOL_NAME }}</h1><p class="muted" style="margin:0">Inventory — please log in</p></header>
+  <form method="post">{% csrf_token %}
+    {% if form.errors %}<div class="form-errors" role="alert">Wrong username or password.</div>{% endif %}
+    <label for="id_username">Username</label>
+    <input type="text" name="username" id="id_username" autocomplete="username" autocapitalize="none" required autofocus value="{{ form.username.value|default:'' }}">
+    <label for="id_password">Password</label>
+    <input type="password" name="password" id="id_password" autocomplete="current-password" required>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Log in</button>
+  </form>
+  <footer><small class="muted">Forgotten your password? Ask the inventory administrator to reset it.</small></footer>
+</article>
+{% endblock %}

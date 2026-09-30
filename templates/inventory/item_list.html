@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% load inventory_tags %}
+{% block title %}Items{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Items</h1></div>
+  <div class="actions">
+    {% if can_add %}<a href="{% url 'inventory:item_create_choose' %}" role="button">Add item</a>{% endif %}
+    <details class="dropdown" style="margin:0">
+      <summary role="button" class="secondary outline">Export / labels</summary>
+      <ul>
+        <li><a href="{% url 'inventory:item_export' %}?{{ request.GET.urlencode }}&format=xlsx">Excel (.xlsx)</a></li>
+        <li><a href="{% url 'inventory:item_export' %}?{{ request.GET.urlencode }}&format=csv">CSV</a></li>
+        <li><a href="{% url 'inventory:labels' %}?{{ request.GET.urlencode }}">Print labels for these items</a></li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<form method="get" class="item-filters" hx-get="{% url 'inventory:item_list' %}" hx-target="#item-results" hx-trigger="change, input from:#id_q delay:350ms" hx-push-url="true">
+  {% with f=filter.form %}
+  <input type="search" name="q" id="id_q" value="{{ f.q.value|default:'' }}" placeholder="Search tag, name, serial, specs…" aria-label="Search items" autocomplete="off">
+  <details class="more-filters"{% if filter.active_count %} open{% endif %}>
+    <summary>Filters{% if filter.active_count %} ({{ filter.active_count }} active) · <a href="{% url 'inventory:item_list' %}">clear</a>{% endif %}</summary>
+    <div class="filters">
+      {% for field in f %}{% if field.name != "q" %}<div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>{% endif %}{% endfor %}
+    </div>
+  </details>
+  {% endwith %}
+  <noscript><button type="submit">Filter</button></noscript>
+</form>
+
+<div id="item-results">{% include "inventory/_item_table.html" %}</div>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% load inventory_tags %}
+{% block title %}{{ person.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ person.full_name }}{% if not person.is_active %} <span class="badge">inactive</span>{% endif %}</h1>
+    <p class="sub">{{ person.get_kind_display }}{% if person.external_id %} · {{ person.external_id }}{% endif %}{% if person.grade %} · grade {{ person.grade }}{% endif %}{% if person.class_group %} · {{ person.class_group }}{% endif %}{% if person.email %} · {{ person.email }}{% endif %}</p>
+  </div>
+  <div class="actions"><a href="{% url 'circulation:person_edit' person.pk %}" class="secondary">Edit</a></div>
+</div>
+{% if person.is_active %}
+<form method="get" action="{% url 'circulation:lend_lookup' %}" role="search" class="narrow">
+  <input type="hidden" name="person" value="{{ person.pk }}">
+  <input type="search" name="tag" placeholder="Scan or type a tag to lend an item" aria-label="Tag to lend" autofocus autocomplete="off">
+  <button type="submit">Lend</button>
+</form>
+{% endif %}
+{% if person.notes %}<p>{{ person.notes|linebreaksbr }}</p>{% endif %}
+
+<h2>On loan now ({{ open_loans|length }})</h2>
+{% if open_loans %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Item</th><th>Since</th><th>Due</th><th></th></tr></thead>
+  <tbody>{% for c in open_loans %}
+    <tr><td><a href="{{ c.item.get_absolute_url }}">{{ c.item.tag }}</a> {{ c.item.name }}{% if c.item.is_stock %} × {{ c.quantity|qty }} {{ c.item.unit }}{% endif %} <small class="muted">{{ c.item.department.code }}</small></td>
+      <td class="nowrap">{{ c.checked_out_at|date:"j M Y" }}</td>
+      <td class="nowrap{% if c.due_on and c.due_on < today %} text-bad{% endif %}">{{ c.due_on|date:"j M Y"|default:"—" }}</td>
+      <td><a href="{% url 'circulation:checkout_return' c.pk %}?next={{ request.path|urlencode }}">Return</a></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<p class="muted">Nothing on loan{% if other_open %} from your departments{% endif %}.</p>{% endif %}
+{% if other_open %}<p class="muted">Also has {{ other_open }} item{{ other_open|pluralize }} on loan from other departments.</p>{% endif %}
+
+{% if past_loans %}
+<h2>Returned</h2>
+<div class="table-wrap"><table>
+  <tbody>{% for c in past_loans %}
+    <tr><td><a href="{{ c.item.get_absolute_url }}">{{ c.item.tag }}</a> {{ c.item.name }}</td>
+      <td class="nowrap">{{ c.checked_out_at|date:"j M Y" }} – {{ c.returned_at|date:"j M Y" }}</td>
+      <td>{% if c.lost_quantity %}<span class="text-bad">{{ c.lost_quantity|qty }} not returned</span>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

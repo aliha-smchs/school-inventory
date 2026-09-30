@@ -1,0 +1,4 @@
+<div id="st-progress" class="progress-row"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <progress value="{{ progress.verified }}" max="{{ progress.total }}"></progress>
+  <span class="nowrap"><strong>{{ progress.verified }}</strong> of {{ progress.total }} checked ({{ progress.percent }}%)</span>
+</div>

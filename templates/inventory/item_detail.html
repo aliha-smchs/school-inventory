@@ -1,0 +1,165 @@
+{% extends "base.html" %}{% load inventory_tags %}
+{% block title %}{{ item.tag }} · {{ item.name }}{% endblock %}
+{% block content %}
+<div class="item-top">
+  <div>
+    <p style="margin:0" class="muted">{{ item.department.name }} · {{ item.category.name }} · {{ item.get_kind_display }}</p>
+    <h1 style="margin-bottom:0.2rem">{{ item.name }}</h1>
+    <p style="margin:0"><span class="mono"><strong>{{ item.tag }}</strong></span> &nbsp; {% status_badge item %}
+      {% if item.condition and item.is_asset %}<span class="badge{% if item.condition == 'poor' or item.condition == 'broken' %} bad{% endif %}">{{ item.get_condition_display }}</span>{% endif %}
+      {% if item.is_low_stock %}<span class="badge warn">Low stock</span>{% endif %}</p>
+  </div>
+  <div class="qr-box">{% qr_svg item %}<br><small class="muted">{{ item.qr_url }}</small></div>
+</div>
+
+{% if item.is_disposed %}
+<p class="flash warning">Disposed on {{ item.disposed_on|date:"j M Y" }} ({{ item.get_disposal_method_display|lower }}). {{ item.disposal_note }}</p>
+{% endif %}
+
+{% if perms.edit and not item.is_disposed %}
+<div class="big-actions">
+  {% if item.is_asset %}
+    {% if item.status == "available" and item.category.loanable %}<a href="{% url 'circulation:checkout_create' item.pk %}" role="button">Check out</a>{% endif %}
+    {% for loan in open_loans %}<a href="{% url 'circulation:checkout_return' loan.pk %}" role="button">Return</a>{% endfor %}
+    {% if item.status != "in_repair" %}<a href="{% url 'inventory:maintenance_new' item.pk %}" role="button" class="secondary">Report problem</a>{% endif %}
+  {% elif item.is_stock %}
+    <a href="{% url 'inventory:stock_use' item.pk %}" role="button">Use stock</a>
+    <a href="{% url 'inventory:stock_receive' item.pk %}" role="button" class="secondary">Receive stock</a>
+    {% if item.category.loanable %}<a href="{% url 'circulation:checkout_create' item.pk %}" role="button" class="secondary">Lend</a>{% endif %}
+  {% else %}
+    <a href="{% url 'circulation:checkout_create' item.pk %}" role="button">Assign seat</a>
+  {% endif %}
+  {% if open_stocktake_line and not open_stocktake_line.is_verified and item.is_asset %}
+    <form method="post" action="{% url 'stocktake:line_count' open_stocktake_line.stocktake_id open_stocktake_line.pk %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button type="submit" class="secondary">✓ Verify for {{ open_stocktake_line.stocktake }}</button>
+    </form>
+  {% elif not item.is_license %}
+    <form method="post" action="{% url 'inventory:item_seen' item.pk %}">{% csrf_token %}
+      <button type="submit" class="secondary outline">Mark seen today</button>
+    </form>
+  {% endif %}
+</div>
+{% endif %}
+
+<details class="section" open>
+  <summary>Details</summary>
+  <dl class="facts">
+    {% if item.home_location %}<dt>Location</dt><dd>{{ item.home_location }}</dd>{% endif %}
+    {% if item.is_asset %}
+      {% if item.serial_number %}<dt>Serial</dt><dd class="mono">{{ item.serial_number }}</dd>{% endif %}
+      {% if item.warranty_until %}<dt>Warranty</dt><dd>until {{ item.warranty_until|date:"j M Y" }}{% with d=item.warranty_until|days_until %}{% if d < 0 %} <span class="badge">expired</span>{% endif %}{% endwith %}</dd>{% endif %}
+      {% if item.next_service_due %}<dt>Next service</dt><dd>{{ item.next_service_due|date:"j M Y" }}{% with d=item.next_service_due|days_until %}{% if d < 0 %} <span class="badge bad">overdue</span>{% endif %}{% endwith %}</dd>{% endif %}
+    {% elif item.is_stock %}
+      <dt>On hand</dt><dd><strong>{{ item.current_on_hand|qty }} {{ item.unit }}</strong>{% if item.reorder_level is not None %} <span class="muted">(reorder at {{ item.reorder_level|qty }})</span>{% endif %}</dd>
+    {% else %}
+      <dt>Seats</dt><dd>{{ item.seats_used }} used of {{ item.seat_count|default:"unlimited" }}</dd>
+      {% if item.expires_on %}<dt>Expires</dt><dd>{{ item.expires_on|date:"j M Y" }}</dd>{% endif %}
+      {% if item.license_key and perms.edit %}<dt>Licence key</dt><dd class="mono">{{ item.license_key }}</dd>{% endif %}
+    {% endif %}
+    {% for label, value in item.spec_items %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+    {% if item.manufacturer or item.model_number %}<dt>Make / model</dt><dd>{{ item.manufacturer }} {{ item.model_number }}</dd>{% endif %}
+    {% if item.supplier %}<dt>Supplier</dt><dd>{{ item.supplier }}</dd>{% endif %}
+    {% if item.purchase_date or item.purchase_cost %}<dt>Purchased</dt><dd>{{ item.purchase_date|date:"j M Y" }}{% if item.purchase_cost %} · {{ item.purchase_cost }}{% endif %}</dd>{% endif %}
+    {% if item.funding_source %}<dt>Funding</dt><dd>{{ item.funding_source }}</dd>{% endif %}
+    <dt>Last seen</dt><dd>{% if item.last_seen_at %}{{ item.last_seen_at|date:"j M Y" }}{% else %}<span class="muted">never recorded</span>{% endif %}</dd>
+    {% if item.notes %}<dt>Notes</dt><dd>{{ item.notes|linebreaksbr }}</dd>{% endif %}
+  </dl>
+  {% if perms.edit %}
+  <div class="actions" style="margin-top:1rem">
+    {% if not item.is_disposed %}<a href="{% url 'inventory:item_edit' item.pk %}">Edit</a>{% endif %}
+    <a href="{% url 'inventory:item_create' item.kind %}?copy={{ item.pk }}">Duplicate</a>
+    <a href="{% url 'inventory:labels' %}?ids={{ item.pk }}">Print label</a>
+    {% if perms.manage and not item.is_disposed %}<a href="{% url 'inventory:item_dispose' item.pk %}" class="text-bad">Dispose…</a>{% endif %}
+  </div>
+  {% endif %}
+</details>
+
+{% if item.is_stock %}
+<details class="section" open>
+  <summary>Stock lots ({{ lots|length }})</summary>
+  {% if lots %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Lot</th><th class="num">Quantity</th><th>Expires</th><th>Stored in</th><th>Received</th>{% if perms.edit %}<th></th>{% endif %}</tr></thead>
+    <tbody>{% for lot in lots %}{% with days=lot.expiry_date|days_until %}
+      <tr><td>{{ lot.lot_number|default:"—" }}</td>
+        <td class="num">{{ lot.quantity|qty }} {{ item.unit }}</td>
+        <td class="nowrap">{% if lot.expiry_date %}<span class="{% if days < 0 %}text-bad{% elif days <= 30 %}text-warn{% endif %}">{{ lot.expiry_date|date:"j M Y" }}{% if days < 0 %} (expired){% endif %}</span>{% else %}—{% endif %}</td>
+        <td>{{ lot.location|default:"" }}</td>
+        <td class="nowrap">{{ lot.received_on|date:"j M Y" }}</td>
+        {% if perms.edit %}<td class="nowrap"><a href="{% url 'inventory:lot_adjust' item.pk lot.pk %}">Count</a>{% if perms.manage %} · <a href="{% url 'inventory:lot_write_off' item.pk lot.pk %}">Write off</a>{% endif %}</td>{% endif %}
+      </tr>
+    {% endwith %}{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">No stock on hand.</p>{% endif %}
+  {% if movements %}
+  <h3>Recent movements</h3>
+  <div class="table-wrap"><table>
+    <tbody>{% for m in movements %}
+      <tr><td class="nowrap">{{ m.created_at|date:"j M Y H:i" }}</td><td>{{ m.get_reason_display }}</td>
+        <td class="num nowrap {% if m.delta < 0 %}text-bad{% endif %}">{% if m.delta > 0 %}+{% endif %}{{ m.delta|qty }} {{ item.unit }}</td>
+        <td>{{ m.note }}</td><td class="muted">{{ m.created_by|who }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</details>
+{% endif %}
+
+<details class="section" {% if open_loans %}open{% endif %}>
+  <summary>{% if item.is_license %}Seats{% else %}Loans{% endif %} ({{ open_loans|length }} open)</summary>
+  {% if open_loans or past_loans %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Borrower</th>{% if item.is_stock %}<th class="num">Qty</th>{% endif %}<th>Since</th><th>Due</th><th>Returned</th><th></th></tr></thead>
+    <tbody>
+    {% for c in open_loans %}
+      <tr><td>{% if c.person %}<a href="{{ c.person.get_absolute_url }}">{{ c.person }}</a>{% else %}{{ c.location }}{% endif %}</td>
+        {% if item.is_stock %}<td class="num">{{ c.quantity|qty }}</td>{% endif %}
+        <td class="nowrap">{{ c.checked_out_at|date:"j M Y" }}</td>
+        <td class="nowrap{% if c.due_on and c.due_on < today %} text-bad{% endif %}">{{ c.due_on|date:"j M Y"|default:"—" }}</td>
+        <td><span class="badge info">on loan</span></td>
+        <td>{% if perms.edit %}<a href="{% url 'circulation:checkout_return' c.pk %}">Return</a>{% endif %}</td></tr>
+    {% endfor %}
+    {% for c in past_loans %}
+      <tr><td>{% if c.person %}<a href="{{ c.person.get_absolute_url }}">{{ c.person }}</a>{% else %}{{ c.location }}{% endif %}</td>
+        {% if item.is_stock %}<td class="num">{{ c.quantity|qty }}{% if c.lost_quantity %} <span class="text-bad">({{ c.lost_quantity|qty }} lost)</span>{% endif %}</td>{% endif %}
+        <td class="nowrap">{{ c.checked_out_at|date:"j M Y" }}</td><td class="nowrap">{{ c.due_on|date:"j M Y"|default:"—" }}</td>
+        <td class="nowrap">{{ c.returned_at|date:"j M Y" }}</td><td></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Never lent out.</p>{% endif %}
+</details>
+
+{% if not item.is_license %}
+<details class="section" {% if item.status == "in_repair" %}open{% endif %}>
+  <summary>Maintenance ({{ maintenance|length }})</summary>
+  {% if maintenance %}
+  <div class="table-wrap"><table>
+    <tbody>{% for m in maintenance %}
+      <tr><td class="nowrap"><a href="{% url 'inventory:maintenance_detail' m.pk %}">{{ m.reported_at|date:"j M Y" }}</a></td>
+        <td>{{ m.get_kind_display }}</td><td>{{ m.problem|truncatechars:80 }}</td>
+        <td><span class="badge {% if m.is_open %}warn{% elif m.status == 'done' %}ok{% else %}bad{% endif %}">{{ m.get_status_display }}</span></td>
+        <td class="num">{{ m.cost|default:"" }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">No maintenance recorded.</p>{% endif %}
+  {% if perms.edit and not item.is_disposed %}<a href="{% url 'inventory:maintenance_new' item.pk %}">Log maintenance / inspection</a>{% endif %}
+</details>
+{% endif %}
+
+<details class="section">
+  <summary>Files ({{ attachments|length }})</summary>
+  {% if attachments %}
+  <ul>{% for a in attachments %}
+    <li><a href="{% url 'inventory:attachment_download' a.pk %}">{{ a }}</a> <small class="muted">{{ a.get_kind_display }} · {{ a.uploaded_at|date:"j M Y" }}</small>
+      {% if perms.edit %}<form method="post" action="{% url 'inventory:attachment_delete' a.pk %}" class="inline" onsubmit="return confirm('Remove this file?')">{% csrf_token %}<button type="submit" class="link">remove</button></form>{% endif %}</li>
+  {% endfor %}</ul>
+  {% else %}<p class="muted">No files. Attach photos, invoices, manuals or safety data sheets.</p>{% endif %}
+  {% if perms.edit %}<a href="{% url 'inventory:attachment_new' item.pk %}">Attach a file</a>{% endif %}
+</details>
+
+<details class="section" hx-get="{% url 'inventory:item_history' item.pk %}" hx-trigger="toggle once" hx-target="find .history-body">
+  <summary>History</summary>
+  <div class="history-body"><p class="muted" aria-busy="true">Loading…</p></div>
+</details>
+{% endblock %}

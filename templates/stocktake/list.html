@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Stock-takes{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Stock-takes</h1><p class="sub">Physical counts: walk the rooms, scan or tick every item, count stock.</p></div>
+  {% if can_start %}<div class="actions"><a href="{% url 'stocktake:new' %}" role="button">Start a stock-take</a></div>{% endif %}
+</div>
+{% if stocktakes %}
+<div class="table-wrap"><table class="striped">
+  <thead><tr><th>Title</th><th>Department</th><th>Location</th><th>Started</th><th>Status</th></tr></thead>
+  <tbody>{% for s in stocktakes %}
+    <tr><td><a href="{{ s.get_absolute_url }}">{{ s.title }}</a></td><td>{{ s.department }}</td><td>{{ s.location|default:"All" }}</td>
+      <td class="nowrap">{{ s.started_at|date:"j M Y" }}</td>
+      <td>{% if s.is_open %}<span class="badge info">in progress</span>{% else %}<span class="badge ok">closed {{ s.closed_at|date:"j M Y" }}</span>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<p class="muted">No stock-takes yet.</p>{% endif %}
+{% endblock %}

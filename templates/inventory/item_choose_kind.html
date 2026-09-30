@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Add item{% endblock %}
+{% block content %}
+<h1>Add an item</h1>
+<p>What kind of item is it?</p>
+<div class="cards">
+  <article>
+    <h3><a href="{% url 'inventory:item_create' 'asset' %}">Individual asset</a></h3>
+    <p>Something you track one by one, with its own label: laptops, Chromebooks, projectors, microscopes, 3D printers, vehicles, keys.</p>
+    <a href="{% url 'inventory:item_create' 'asset' %}" role="button">Add asset</a>
+  </article>
+  <article>
+    <h3><a href="{% url 'inventory:item_create' 'stock' %}">Stock / consumable</a></h3>
+    <p>Things counted by quantity: chemicals and reagents, art supplies, balls, uniforms, textbooks, cleaning supplies, chairs.</p>
+    <a href="{% url 'inventory:item_create' 'stock' %}" role="button">Add stock item</a>
+  </article>
+  <article>
+    <h3><a href="{% url 'inventory:item_create' 'license' %}">Software licence</a></h3>
+    <p>A licence with a number of seats you assign to staff, students or rooms.</p>
+    <a href="{% url 'inventory:item_create' 'license' %}" role="button">Add licence</a>
+  </article>
+</div>
+{% endblock %}

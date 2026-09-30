@@ -1,0 +1,71 @@
+{% load static django_htmx %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230172ad'/%3E%3Cpath d='M4 5h8v2H4zm0 4h8v2H4z' fill='white'/%3E%3C/svg%3E">
+  <title>{% block title %}{{ SCHOOL_NAME }}{% endblock %} · Inventory</title>
+  <link rel="stylesheet" href="{% static 'vendor/pico.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block head %}{% endblock %}
+  {% htmx_script %}
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+{% if user.is_authenticated %}
+<header class="site-header">
+  <nav class="container-fluid">
+    <ul>
+      <li><a href="{% url 'dashboard' %}" class="brand"><strong>{{ SCHOOL_NAME }}</strong></a></li>
+    </ul>
+    <ul class="nav-scan">
+      <li>
+        <form action="{% url 'scan' %}" method="get" role="search">
+          <input type="search" name="q" placeholder="Scan tag or search…" aria-label="Scan a tag or search" autocomplete="off">
+          <button type="submit">Go</button>
+        </form>
+      </li>
+    </ul>
+    <ul>
+      <li>
+        <details class="dropdown">
+          <summary>{{ user.get_short_name|default:user.username }}</summary>
+          <ul dir="rtl">
+            <li><a href="{% url 'password_change' %}">Change password</a></li>
+            {% if nav.admin %}<li><a href="{% url 'admin:index' %}">Admin settings</a></li>{% endif %}
+            <li>
+              <form action="{% url 'logout' %}" method="post" class="inline">{% csrf_token %}
+                <button type="submit" class="link">Log out</button>
+              </form>
+            </li>
+          </ul>
+        </details>
+      </li>
+    </ul>
+  </nav>
+  <nav class="container-fluid main-nav" aria-label="Main">
+    {% with section=request.resolver_match.app_name name=request.resolver_match.url_name %}
+    <ul>
+      <li><a href="{% url 'dashboard' %}" {% if name == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a></li>
+      <li><a href="{% url 'inventory:item_list' %}" {% if section == 'inventory' %}aria-current="page"{% endif %}>Items</a></li>
+      <li><a href="{% url 'circulation:checkout_list' %}" {% if section == 'circulation' and 'person' not in name %}aria-current="page"{% endif %}>Loans</a></li>
+      {% if nav.staff %}<li><a href="{% url 'circulation:person_list' %}" {% if 'person' in name %}aria-current="page"{% endif %}>People</a></li>{% endif %}
+      <li><a href="{% url 'stocktake:list' %}" {% if section == 'stocktake' %}aria-current="page"{% endif %}>Stock-takes</a></li>
+      <li><a href="{% url 'reports:index' %}" {% if section == 'reports' %}aria-current="page"{% endif %}>Reports</a></li>
+      {% if nav.head %}<li><a href="{% url 'dataio:upload' 'items' %}" {% if section == 'dataio' %}aria-current="page"{% endif %}>Import</a></li>{% endif %}
+    </ul>
+    {% endwith %}
+  </nav>
+</header>
+{% endif %}
+<main class="container">
+  {% if messages %}
+  <div class="messages" role="status">
+    {% for message in messages %}<p class="flash {{ message.tags }}">{{ message }}</p>{% endfor %}
+  </div>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% load inventory_tags %}
+{% block title %}{{ report.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><p style="margin:0" class="no-print"><a href="{% url 'reports:index' %}">← Reports</a></p><h1>{{ report.title }}</h1><p class="sub">{{ report.description }}</p></div>
+  <div class="actions no-print">
+    <a href="{% querystring_with format='xlsx' %}" class="secondary">Excel</a>
+    <a href="{% querystring_with format='csv' %}" class="secondary">CSV</a>
+    <a href="javascript:window.print()" class="secondary">Print</a>
+  </div>
+</div>
+{% if report.dated %}
+<form method="get" class="filters no-print">
+  <div><label for="start">From</label><input type="date" id="start" name="start" value="{{ start|date:'Y-m-d' }}"></div>
+  <div><label for="end">To</label><input type="date" id="end" name="end" value="{{ end|date:'Y-m-d' }}"></div>
+  <div><button type="submit">Update</button></div>
+</form>
+{% endif %}
+{% if rows %}
+<div class="table-wrap"><table class="striped">
+  <thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for cells, url in rows %}
+    <tr>{% for cell in cells %}<td>{% if forloop.first and url %}<a href="{{ url }}">{{ cell }}</a>{% else %}{{ cell|cell }}{% endif %}</td>{% endfor %}</tr>
+  {% endfor %}</tbody>
+</table></div>
+<p class="muted">{{ rows|length }} row{{ rows|length|pluralize }}.</p>
+{% else %}<p class="muted">Nothing to report. 🎉</p>{% endif %}
+{% endblock %}

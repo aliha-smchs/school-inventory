@@ -1,0 +1,107 @@
+{% extends "base.html" %}{% load inventory_tags humanize %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="sub">{{ today|date:"l j F Y" }}</p>
+  </div>
+  {% if nav.staff %}<div class="actions"><a href="{% url 'inventory:item_create_choose' %}" role="button">Add item</a></div>{% endif %}
+</div>
+
+<form action="{% url 'scan' %}" method="get" role="search" class="scan-hero">
+  <input type="search" name="q" placeholder="Scan a label or student card, or type to search" aria-label="Scan or search" autofocus autocomplete="off">
+  <button type="submit">Find</button>
+</form>
+
+{% if no_departments %}
+<article>
+  <h2 style="margin-top:0">You're not in a department yet</h2>
+  <p>Ask the inventory administrator to add you to your department. Until then there's nothing to show.</p>
+</article>
+{% endif %}
+
+<section class="cards" aria-label="Departments">
+  {% for card in cards %}{% with c=card.counts d=card.department %}
+  <article>
+    <h3><a href="{% url 'inventory:item_list' %}?department={{ d.pk }}">{{ d.name }}</a></h3>
+    <dl>
+      <dt>Items</dt><dd><a href="{% url 'inventory:item_list' %}?department={{ d.pk }}">{{ c.total|default:0|intcomma }}</a></dd>
+      <dt>On loan</dt><dd><a href="{% url 'circulation:checkout_list' %}?department={{ d.pk }}">{{ c.checked_out|default:0 }}</a></dd>
+      <dt>Overdue</dt><dd>{% if c.overdue %}<a class="text-bad" href="{% url 'circulation:checkout_list' %}?show=overdue&department={{ d.pk }}">{{ c.overdue }}</a>{% else %}0{% endif %}</dd>
+      <dt>Low stock</dt><dd>{% if c.low_stock %}<a class="text-warn" href="{% url 'inventory:item_list' %}?department={{ d.pk }}&flag=low_stock">{{ c.low_stock }}</a>{% else %}0{% endif %}</dd>
+      <dt>Expiring soon</dt><dd>{% if c.expiring %}<a class="text-warn" href="{% url 'reports:detail' 'expiring' %}">{{ c.expiring }}</a>{% else %}0{% endif %}</dd>
+      <dt>Open repairs</dt><dd>{% if c.repairs %}<a href="{% url 'reports:detail' 'repairs' %}">{{ c.repairs }}</a>{% else %}0{% endif %}</dd>
+      <dt>Missing</dt><dd>{% if c.missing %}<a class="text-bad" href="{% url 'inventory:item_list' %}?department={{ d.pk }}&status=missing">{{ c.missing }}</a>{% else %}0{% endif %}</dd>
+    </dl>
+  </article>
+  {% endwith %}{% endfor %}
+</section>
+
+<section class="panels">
+  {% if overdue %}
+  <article>
+    <h2>Overdue loans</h2>
+    <div class="table-wrap"><table>
+      <tbody>{% for c in overdue %}
+        <tr><td><a href="{{ c.item.get_absolute_url }}">{{ c.item.tag }}</a><br><small class="muted">{{ c.item.name }}</small></td>
+            <td>{{ c.borrower }}{% if c.person.class_group %}<br><small class="muted">{{ c.person.class_group }}</small>{% endif %}</td>
+            <td class="text-bad nowrap">{{ c.due_on|timesince:today }} late</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <a href="{% url 'circulation:checkout_list' %}?show=overdue">All overdue loans →</a>
+  </article>
+  {% endif %}
+
+  {% if expiring %}
+  <article>
+    <h2>Expired / expiring stock</h2>
+    <div class="table-wrap"><table>
+      <tbody>{% for lot in expiring %}{% with days=lot.expiry_date|days_until %}
+        <tr><td><a href="{{ lot.item.get_absolute_url }}">{{ lot.item.name }}</a><br><small class="muted">{{ lot.item.tag }}{% if lot.lot_number %} · lot {{ lot.lot_number }}{% endif %}</small></td>
+            <td class="num nowrap">{{ lot.quantity|qty }} {{ lot.item.unit }}</td>
+            <td class="nowrap {% if days < 0 %}text-bad{% else %}text-warn{% endif %}">{% if days < 0 %}expired {{ lot.expiry_date|date:"j M" }}{% else %}{{ lot.expiry_date|date:"j M Y" }}{% endif %}</td></tr>
+      {% endwith %}{% endfor %}</tbody>
+    </table></div>
+    <a href="{% url 'reports:detail' 'expiring' %}">Full report →</a>
+  </article>
+  {% endif %}
+
+  {% if low_stock %}
+  <article>
+    <h2>Low stock</h2>
+    <div class="table-wrap"><table>
+      <tbody>{% for item in low_stock %}
+        <tr><td><a href="{{ item.get_absolute_url }}">{{ item.name }}</a><br><small class="muted">{{ item.tag }} · {{ item.department.code }}</small></td>
+            <td class="num nowrap">{{ item.on_hand|qty }} / {{ item.reorder_level|qty }} {{ item.unit }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <a href="{% url 'reports:detail' 'low-stock' %}">Full report →</a>
+  </article>
+  {% endif %}
+
+  {% if repairs %}
+  <article>
+    <h2>Open repairs</h2>
+    <div class="table-wrap"><table>
+      <tbody>{% for m in repairs %}
+        <tr><td><a href="{% url 'inventory:maintenance_detail' m.pk %}">{{ m.item.tag }}</a><br><small class="muted">{{ m.item.name }}</small></td>
+            <td>{{ m.problem|truncatechars:60 }}</td>
+            <td><span class="badge warn">{{ m.get_status_display }}</span></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </article>
+  {% endif %}
+
+  {% if activity %}
+  <article>
+    <h2>Recent changes</h2>
+    <ul class="timeline">{% for h in activity %}
+      <li><span class="when">{{ h.history_date|naturaltime }} · {{ h.history_user|who }}</span><br>
+        <a href="{% url 'inventory:item_detail' h.id %}">{{ h.tag }}</a> {{ h.name }} —
+        {% if h.history_change_reason %}{{ h.history_change_reason }}{% elif h.history_type == "+" %}added{% else %}edited{% endif %}</li>
+    {% endfor %}</ul>
+  </article>
+  {% endif %}
+</section>
+{% endblock %}

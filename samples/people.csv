@@ -1,0 +1,5 @@
+external_id,kind,first_name,last_name,email,grade,class_group
+S2001,student,Amara,Nwosu,,9,9A
+S2002,student,Lucas,Moreau,,9,9B
+S2003,student,Mei,Chen,,10,10A
+T101,staff,Helen,Park,helen.park@school.example,,

@@ -1,0 +1,24 @@
+[Unit]
+Description=School inventory (Django + gunicorn)
+After=network.target
+
+[Service]
+Type=simple
+User=inventory
+Group=inventory
+WorkingDirectory=/opt/it-inventory
+EnvironmentFile=/etc/it-inventory.env
+ExecStart=/opt/it-inventory/.venv/bin/gunicorn config.wsgi --bind 0.0.0.0:80 --workers 3 --timeout 60 --access-logfile -
+# Lets the unprivileged service user listen on port 80.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=on-failure
+RestartSec=5
+# Hardening: the code is read-only, only the data directory is writable.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/it-inventory
+
+[Install]
+WantedBy=multi-user.target

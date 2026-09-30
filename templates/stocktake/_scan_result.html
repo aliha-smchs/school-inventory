@@ -1,0 +1,12 @@
+{% load inventory_tags %}
+{% if error %}<p class="scan-msg error" role="alert">{{ error }}</p>{% elif message %}<p class="scan-msg" role="status">{{ message }}</p>{% endif %}
+{% if ask_count and line %}
+<form class="count-form" hx-post="{% url 'stocktake:line_count' stocktake.pk line.pk %}" hx-target="#scan-result">
+  <label for="scan-count" class="nowrap">Counted ({{ line.item.unit }})</label>
+  <input type="number" id="scan-count" name="counted_quantity" step="any" min="0" required autofocus>
+  <button type="submit">Save count</button>
+</form>
+<script>document.getElementById("scan-count")?.focus();</script>
+{% endif %}
+{% if line %}<template>{% include "stocktake/_line_row.html" with flash=True oob=True %}</template>{% endif %}
+{% if progress %}{% include "stocktake/_progress.html" with oob=True %}{% endif %}

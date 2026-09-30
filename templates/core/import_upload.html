@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Import {{ importer.title|lower }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Import {{ importer.title|lower }}</h1><p class="sub">Upload a spreadsheet, check the preview, then confirm. Nothing changes until you confirm.</p></div>
+</div>
+<nav><ul>
+  <li><a href="{% url 'dataio:upload' 'items' %}" {% if key == "items" %}aria-current="page"{% endif %}>Items</a></li>
+  <li><a href="{% url 'dataio:upload' 'people' %}" {% if key == "people" %}aria-current="page"{% endif %}>Students &amp; staff</a></li>
+  <li><a href="{% url 'dataio:upload' 'checkouts' %}" {% if key == "checkouts" %}aria-current="page"{% endif %}>Loans</a></li>
+</ul></nav>
+<div class="panels">
+  <article>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      <label for="file">Spreadsheet (.xlsx or .csv)</label>
+      <input type="file" id="file" name="file" accept=".csv,.xlsx" required>
+      {% if key == "people" %}
+        <label for="default_kind">People without a “kind” column are</label>
+        <select id="default_kind" name="default_kind">{% for value, label in person_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+        <label><input type="checkbox" name="deactivate_missing"> Mark people who are <em>not</em> in this file as inactive (e.g. students who have left)</label>
+      {% endif %}
+      <button type="submit">Upload and preview</button>
+    </form>
+    <p><a href="{% url 'dataio:sample' key %}">Download an example file</a>{% if key == "items" %} · or <a href="{% url 'inventory:item_export' %}?format=xlsx">export existing items</a>, edit them in Excel and import them back{% endif %}.</p>
+  </article>
+  <article>
+    <h2>Columns</h2>
+    <p class="muted">Column names are case-insensitive; spaces become underscores. Extra columns are ignored.</p>
+    <dl class="facts">{% for name, text in importer.help_columns %}<dt class="mono">{{ name }}</dt><dd>{{ text }}</dd>{% endfor %}</dl>
+  </article>
+</div>
+{% endblock %}
