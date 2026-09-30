@@ -42,6 +42,11 @@ def spec_fields(category):
             field = forms.DecimalField(label=label, required=required)
         elif kind == "date":
             field = forms.DateField(label=label, required=required, widget=DateInput())
+        elif kind == "choice" and spec.get("widget") == "radio":
+            choices = [(c, c) for c in spec.get("choices", [])]
+            field = forms.ChoiceField(
+                label=label, required=required, choices=choices, widget=forms.RadioSelect
+            )
         elif kind == "choice":
             choices = [("", "—")] + [(c, c) for c in spec.get("choices", [])]
             field = forms.ChoiceField(label=label, required=required, choices=choices)

@@ -45,6 +45,12 @@ def flag(key, label):
     return {"key": key, "label": label, "type": "bool"}
 
 
+# Also added to existing databases by migration inventory/0003_laptop_storage_fields.
+LAPTOP_STORAGE_FIELDS = [
+    number("storage_gb", "Hard drive size (GB)"),
+    {**choice("storage_type", "Hard drive type", ["SSD", "HDD"]), "widget": "radio"},
+]
+
 DEPARTMENTS = [
     ("IT", "IT & Technology"),
     ("SCI", "Science"),
@@ -67,7 +73,11 @@ CATEGORIES = {
             A,
             {
                 "default_loan_days": 365,
-                "custom_fields": [text("cpu", "Processor"), number("ram_gb", "RAM (GB)")],
+                "custom_fields": [
+                    text("cpu", "Processor"),
+                    number("ram_gb", "RAM (GB)"),
+                    *LAPTOP_STORAGE_FIELDS,
+                ],
             },
         ),
         (
@@ -438,7 +448,7 @@ class Command(BaseCommand):
             serial_number="DL5440-778",
             manufacturer="Dell",
             model_number="Latitude 5440",
-            specs={"cpu": "Core i5", "ram_gb": 16},
+            specs={"cpu": "Core i5", "ram_gb": 16, "storage_gb": 512, "storage_type": "SSD"},
         )
         projector = asset(
             "IT",

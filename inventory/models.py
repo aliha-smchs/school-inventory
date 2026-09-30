@@ -94,6 +94,8 @@ def validate_custom_fields(value):
             raise ValidationError(f"Field {i}: type must be one of {', '.join(CUSTOM_FIELD_TYPES)}.")
         if spec.get("type") == "choice" and not spec.get("choices"):
             raise ValidationError(f"Field {i}: choice fields need a 'choices' list.")
+        if spec.get("widget", "select") not in ("select", "radio"):
+            raise ValidationError(f"Field {i}: widget must be select or radio.")
 
 
 class CategoryQuerySet(models.QuerySet):
@@ -134,7 +136,7 @@ class Category(models.Model):
         validators=[validate_custom_fields],
         help_text="Extra fields for items, e.g. "
         '[{"key": "cas_number", "label": "CAS number", "type": "text"}]. '
-        'Types: text, number, date, choice (with a "choices" list), bool.',
+        'Types: text, number, date, choice (with a "choices" list; add "widget": "radio" for buttons), bool.',
     )
     is_active = models.BooleanField(default=True)
     history = HistoricalRecords()
