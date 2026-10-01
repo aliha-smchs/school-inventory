@@ -92,7 +92,10 @@ def _open_stocktake_line(item):
 @require_GET
 def item_history(request, pk):
     item = _get_item(request, pk)
-    return render(request, "inventory/_timeline.html", {"events": item_timeline(item)})
+    show_secrets = RoleFlags(request.user, item.department_id).edit
+    return render(
+        request, "inventory/_timeline.html", {"events": item_timeline(item, show_secrets=show_secrets)}
+    )
 
 
 # ---------------------------------------------------------------------------

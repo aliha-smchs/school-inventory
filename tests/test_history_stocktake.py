@@ -153,3 +153,19 @@ def test_timeline_merges_loans_and_changes(users, it, helpers):
     return_checkout(checkout=loan, by=staff)
     kinds = [e.kind for e in item_timeline(item)]
     assert kinds.count("loan") == 2 and "change" in kinds
+
+
+def test_history_hides_licence_key_from_viewers(client, users, it, helpers):
+    licence = helpers.item(it, kind="license", name="Office", license_key="OLD-KEY-111")
+    licence.license_key = "NEW-KEY-222"
+    licence.save()
+    url = reverse("inventory:item_history", args=[licence.pk])
+
+    client.force_login(users["it_viewer"])
+    body = client.get(url).content.decode()
+    assert "OLD-KEY-111" not in body and "NEW-KEY-222" not in body
+    assert "License key changed" in body
+
+    client.force_login(users["it_staff"])
+    body = client.get(url).content.decode()
+    assert "OLD-KEY-111 → NEW-KEY-222" in body

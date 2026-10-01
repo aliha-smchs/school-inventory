@@ -10,6 +10,9 @@ from django.utils.formats import date_format
 from .models import Item
 from .templatetags.inventory_tags import qty
 
+# Fields whose values only staff may see (mirrors the perms.edit gate on the item page).
+SECRET_FIELDS = {"license_key"}
+
 
 @dataclass
 class Event:
@@ -43,7 +46,7 @@ def _display(field, value):
     return str(value)
 
 
-def _history_events(item):
+def _history_events(item, show_secrets):
     records = list(item.history.all().select_related("history_user").order_by("history_date", "history_id"))
     events = []
     previous = None
@@ -59,6 +62,9 @@ def _history_events(item):
                 delta = record.diff_against(previous)
                 for change in delta.changes:
                     field = Item._meta.get_field(change.field)
+                    if change.field in SECRET_FIELDS and not show_secrets:
+                        details.append(f"{field.verbose_name.capitalize()} changed")
+                        continue
                     details.append(
                         f"{field.verbose_name.capitalize()}: {_display(field, change.old)} → "
                         f"{_display(field, change.new)}"
@@ -128,7 +134,12 @@ def _maintenance_events(item):
     return events
 
 
-def item_timeline(item, limit=200):
-    events = _history_events(item) + _loan_events(item) + _stock_events(item) + _maintenance_events(item)
+def item_timeline(item, limit=200, *, show_secrets=False):
+    events = (
+        _history_events(item, show_secrets)
+        + _loan_events(item)
+        + _stock_events(item)
+        + _maintenance_events(item)
+    )
     events.sort(key=lambda e: e.when, reverse=True)
     return events[:limit]
