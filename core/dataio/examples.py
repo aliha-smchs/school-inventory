@@ -40,7 +40,12 @@ STANDARD_COLUMNS = [
     ("Reorder level", (Kind.STOCK,), None, "Warn when the stock falls to this number."),
     ("Quantity", (Kind.STOCK,), None, "Opening stock of a new item."),
     ("Lot number", (Kind.STOCK,), TEXT, "Lot of the opening stock."),
-    ("Expiry date", (Kind.STOCK,), DATE, "Expiry of the opening stock; required if the category tracks expiry."),
+    (
+        "Expiry date",
+        (Kind.STOCK,),
+        DATE,
+        "Expiry of the opening stock; required if the category tracks expiry.",
+    ),
     ("Seat count", (Kind.LICENSE,), None, "How many seats the licence has."),
     ("Expires on", (Kind.LICENSE,), DATE, "When the licence ends."),
     ("Notes", ALL, None, ""),

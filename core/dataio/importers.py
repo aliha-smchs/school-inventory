@@ -21,8 +21,6 @@ from accounts.models import Department, Role
 from circulation.models import Checkout, Person, PersonKind
 from circulation.services import checkout_item, default_due_date
 from inventory.forms import spec_value
-
-from .exporters import READ_ONLY_COLUMNS
 from inventory.models import (
     Category,
     Condition,
@@ -35,6 +33,8 @@ from inventory.models import (
     normalize_tag,
 )
 from inventory.services import InventoryError, receive_stock
+
+from .exporters import READ_ONLY_COLUMNS
 
 
 class RowError(Exception):

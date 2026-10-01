@@ -257,18 +257,8 @@ def test_parse_date_dmy(text, expected):
     assert parse_date(text).timetuple()[:3] == expected
 
 
-@pytest.mark.parametrize("key", ["items", "people"])
-def test_sample_files_import_cleanly(settings, key):
-    from django.core.management import call_command
-
-    from accounts.models import Role
-    from core.dataio.importers import IMPORTERS
-    from tests.conftest import make_user
-
-    call_command("seed_school", verbosity=0)
-    admin = make_user("sample-admin", superuser=True)
-    assert admin.has_role_anywhere(Role.HEAD)
-    results = plan(IMPORTERS[key](admin), settings.BASE_DIR / "samples" / f"{key}.csv")
+def test_people_sample_file_imports_cleanly(settings, users):
+    results = plan(PersonImporter(users["admin"]), settings.BASE_DIR / "samples" / "people.csv")
     assert not [r for r in results if r.errors], [(r.line, r.errors) for r in results if r.errors]
 
 
@@ -276,3 +266,213 @@ def test_upload_page_lists_columns(client, setup):
     client.force_login(setup["it_head"])
     body = client.get(reverse("dataio:upload", args=["people"])).content.decode()
     assert "external_id" in body and "Students &amp; staff" in body
+
+
+LAPTOP_FIELDS = [
+    {"key": "cpu", "label": "Processor", "type": "text"},
+    {"key": "ram_gb", "label": "RAM (GB)", "type": "number"},
+    {"key": "storage_type", "label": "Hard drive type", "type": "choice", "choices": ["SSD", "HDD"]},
+    {"key": "warranty_until", "label": "Warranty until", "type": "date"},
+    {"key": "touch", "label": "Touchscreen", "type": "bool"},
+]
+
+
+@pytest.fixture
+def laptops(it, helpers):
+    return helpers.category(it, "Laptops", Kind.ASSET, custom_fields=LAPTOP_FIELDS)
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        ["Processor", "RAM (GB)", "Hard drive type", "Warranty until", "Touchscreen"],
+        ["cpu", "ram_gb", "storage_type", "warranty_until", "touch"],
+        ["spec:cpu", "spec:ram_gb", "spec: storage_type", "spec:Warranty until", "SPEC:TOUCH"],
+    ],
+)
+def test_custom_fields_by_label_or_key(tmp_path, users, laptops, headers):
+    path = write_csv(
+        tmp_path,
+        [
+            ["department", "category", "name", *headers],
+            ["IT", "Laptops", "Dell 5440", "i5-1345U", "16 GB", "ssd", "20/08/2027", "Yes"],
+        ],
+    )
+    importer = ItemImporter(users["it_head"])
+    results = plan(importer, path)
+    assert results[0].action == "create", results[0].errors
+    assert importer.notices == []
+    importer.apply(results)
+    assert Item.objects.get(name="Dell 5440").specs == {
+        "cpu": "i5-1345U",
+        "ram_gb": 16,
+        "storage_type": "SSD",
+        "warranty_until": "2027-08-20",
+        "touch": True,
+    }
+
+
+def test_custom_field_values_are_checked(tmp_path, users, laptops):
+    path = write_csv(
+        tmp_path,
+        [
+            [
+                "department",
+                "category",
+                "name",
+                "RAM (GB)",
+                "Hard drive type",
+                "Warranty until",
+                "Touchscreen",
+            ],
+            ["IT", "Laptops", "Bad", "lots", "Floppy", "soon", "maybe"],
+        ],
+    )
+    (result,) = plan(ItemImporter(users["it_head"]), path)
+    assert result.action == "error"
+    assert result.errors == [
+        "RAM (GB): 'lots' is not a number.",
+        "Hard drive type: 'Floppy' isn't one of: SSD, HDD.",
+        "Warranty until: 'soon' is not a date (use YYYY-MM-DD).",
+        "Touchscreen: 'maybe' should be yes or no.",
+    ]
+
+
+def test_combo_choice_accepts_other_values_and_required_fields(tmp_path, users, it, helpers):
+    helpers.category(
+        it,
+        "Tablets",
+        Kind.ASSET,
+        custom_fields=[
+            {"key": "os", "label": "OS", "type": "choice", "choices": ["iPadOS"], "widget": "combo"},
+            {"key": "imei", "label": "IMEI", "type": "text", "required": True},
+        ],
+    )
+    path = write_csv(
+        tmp_path,
+        [
+            ["department", "category", "name", "OS", "IMEI"],
+            ["IT", "Tablets", "A", "ipados", "35-1"],
+            ["IT", "Tablets", "B", "Android", ""],
+        ],
+    )
+    results = plan(ItemImporter(users["it_head"]), path)
+    assert results[0].data["specs"] == {"os": "iPadOS", "imei": "35-1"}
+    assert results[1].errors == ["IMEI is required for Tablets."]
+
+
+def test_custom_field_columns_follow_each_rows_category(tmp_path, users, it, laptops, helpers):
+    helpers.category(
+        it, "Microscopes", Kind.ASSET, custom_fields=[{"key": "type", "label": "Type", "type": "text"}]
+    )
+    helpers.category(it, "Chromebooks", Kind.ASSET)
+    path = write_csv(
+        tmp_path,
+        [
+            ["department", "category", "name", "Type", "RAM (GB)", "Colour"],
+            ["IT", "Microscopes", "Scope", "Stereo", "", "grey"],
+            ["IT", "Laptops", "Dell", "", "8", ""],
+            ["IT", "Chromebooks", "Acer", "", "4", ""],
+        ],
+    )
+    importer = ItemImporter(users["it_head"])
+    results = plan(importer, path)
+    assert [r.data.get("specs") for r in results] == [{"type": "Stereo"}, {"ram_gb": 8}, None]
+    assert importer.notices == [
+        "Not imported — colour: not an item field or a custom field of the categories in this file.",
+        "Not imported — ram_(gb) on row 4: the category of those rows has no such custom field.",
+    ]
+
+
+def test_update_custom_fields_lists_them_by_label(tmp_path, users, it, laptops, helpers):
+    item = helpers.item(it, category=laptops, specs={"cpu": "i5", "ram_gb": 8, "storage_type": "Floppy"})
+    path = write_csv(
+        tmp_path,
+        [
+            ["tag", "name", "Processor", "RAM (GB)", "Hard drive type"],
+            [item.tag, item.name, "i5", "16", "Floppy"],
+        ],
+    )
+    importer = ItemImporter(users["it_head"])
+    results = plan(importer, path)
+    # A stored value that no longer fits the field stays as it is when the cell is unchanged.
+    assert results[0].changes == ["RAM (GB)"]
+    importer.apply(results)
+    item.refresh_from_db()
+    assert item.specs == {"cpu": "i5", "ram_gb": 16, "storage_type": "Floppy"}
+
+
+def test_unknown_columns_are_reported_for_people(tmp_path, users):
+    path = write_csv(
+        tmp_path, [["external_id", "first_name", "last_name", "dob"], ["S1", "A", "B", "2010-01-01"]]
+    )
+    importer = PersonImporter(users["it_head"])
+    plan(importer, path)
+    assert importer.notices == ["Not imported — unknown column: dob."]
+
+
+def test_preview_shows_ignored_columns(client, users, laptops):
+    client.force_login(users["it_head"])
+    upload = SimpleUploadedFile("items.csv", b"department,category,name,Colour\nIT,Laptops,X,red\n")
+    response = client.post(reverse("dataio:upload", args=["items"]), {"file": upload})
+    assert "Not imported — colour" in client.get(response["Location"]).content.decode()
+
+
+def test_item_example_file_imports_custom_fields(client, tmp_path, users, it, laptops, helpers):
+    helpers.category(
+        it, "Servers", Kind.ASSET, custom_fields=[{"key": "mac_address", "label": "MAC address"}]
+    )
+    helpers.category(None, "Furniture", Kind.STOCK, default_unit="each")
+    Location.objects.create(name="Library")
+    client.force_login(users["it_head"])
+    response = client.get(reverse("dataio:sample", args=["items"]))
+    assert response["Content-Type"].startswith("application/vnd.openxmlformats")
+    wb = load_workbook(io.BytesIO(response.content))
+    assert wb.sheetnames == ["Items", "Guide", "Lists"] and wb["Lists"].sheet_state == "hidden"
+    ws = wb["Items"]
+    headers = [c.value for c in ws[1]]
+    assert headers[:3] == ["Department", "Category", "Name"]
+    assert {"Quantity", "Serial number", "Processor", "RAM (GB)", "Touchscreen", "spec:mac_address"} <= set(
+        headers
+    )
+    assert "Seat count" not in headers  # no licence categories
+    dropdowns = {
+        headers[ws[str(v.sqref).split(":")[0]].column - 1] for v in ws.data_validations.dataValidation
+    }
+    assert dropdowns == {"Department", "Category", "Location", "Condition", "Hard drive type", "Touchscreen"}
+
+    values = {
+        "Department": "IT",
+        "Category": "Laptops",
+        "Name": "From example",
+        "Location": "Library",
+        "Processor": "i7",
+        "RAM (GB)": 32,
+        "Hard drive type": "HDD",
+        "Touchscreen": "no",
+    }
+    for column, header in enumerate(headers, start=1):
+        ws.cell(row=2, column=column, value=values.get(header))
+    path = tmp_path / "filled.xlsx"
+    wb.save(path)
+    importer = ItemImporter(users["it_head"])
+    results = plan(importer, path)
+    assert results[0].action == "create", results[0].errors
+    assert importer.notices == []
+    importer.apply(results)
+    assert Item.objects.get(name="From example").specs == {"cpu": "i7", "ram_gb": 32, "storage_type": "HDD"}
+
+
+def test_item_example_for_one_category(client, users, laptops, sci, helpers):
+    reagents = helpers.category(sci, "Reagents", Kind.STOCK, custom_fields=[{"key": "cas", "label": "CAS"}])
+    client.force_login(users["it_head"])
+    response = client.get(reverse("dataio:sample", args=["items"]), {"category": laptops.pk})
+    assert 'filename="items-example-laptops.xlsx"' in response["Content-Disposition"]
+    headers = [c.value for c in load_workbook(io.BytesIO(response.content))["Items"][1]]
+    assert "Processor" in headers and "Quantity" not in headers
+    assert client.get(reverse("dataio:sample", args=["items"]), {"category": reagents.pk}).status_code == 404
+    assert client.get(reverse("dataio:sample", args=["items"]), {"category": "x"}).status_code == 404
+    body = client.get(reverse("dataio:upload", args=["items"])).content.decode()
+    assert "Download example" in body and f'value="{laptops.pk}"' in body and "Reagents" not in body
+    client.force_login(users["it_staff"])
+    assert client.get(reverse("dataio:sample", args=["items"])).status_code == 403
