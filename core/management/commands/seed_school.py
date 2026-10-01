@@ -48,7 +48,7 @@ def flag(key, label):
 # Also added to existing databases by migration inventory/0003_laptop_storage_fields.
 LAPTOP_STORAGE_FIELDS = [
     number("storage_gb", "Hard drive size (GB)"),
-    {**choice("storage_type", "Hard drive type", ["SSD", "HDD"]), "widget": "radio"},
+    {**choice("storage_type", "Hard drive type", ["SSD", "HDD"]), "widget": "combo"},
 ]
 
 DEPARTMENTS = [

@@ -1,4 +1,4 @@
-/* Small progressive enhancements: mobile menu, dropdown closing, chart tooltips. */
+/* Small progressive enhancements: mobile menu, dropdown closing, suggestion lists, chart tooltips. */
 (function () {
   "use strict";
 
@@ -8,6 +8,11 @@
       document.body.classList.toggle("nav-open");
     } else if (event.target.closest(".scrim")) {
       document.body.classList.remove("nav-open");
+    }
+    // Text boxes with suggestions: open the list on click, like a select
+    var suggest = event.target.closest("input[list]");
+    if (suggest && suggest.showPicker) {
+      try { suggest.showPicker(); } catch (e) { /* not supported: typing still shows the list */ }
     }
     // Close open dropdowns when clicking elsewhere
     document.querySelectorAll("details.dropdown[open]").forEach(function (d) {

@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from django import forms
+from django.utils.html import format_html, format_html_join
 
 from accounts.models import Department, Role
 
@@ -28,6 +29,36 @@ class DateInput(forms.DateInput):
         super().__init__(attrs, format="%Y-%m-%d")
 
 
+class DatalistInput(forms.TextInput):
+    """A text box with a drop-down of suggestions; anything else can still be typed."""
+
+    def __init__(self, choices=(), attrs=None):
+        super().__init__(attrs)
+        self.choices = list(choices)
+
+    def render(self, name, value, attrs=None, renderer=None):
+        list_id = f"{(attrs or {}).get('id') or name}-options"
+        attrs = {"placeholder": "Select or type…", **(attrs or {}), "list": list_id, "autocomplete": "off"}
+        return format_html(
+            '{}<datalist id="{}">{}</datalist>',
+            super().render(name, value, attrs, renderer),
+            list_id,
+            format_html_join("", '<option value="{}">', ((c,) for c in self.choices)),
+        )
+
+
+class SuggestedChoiceField(forms.CharField):
+    """Free text with suggested choices; a suggestion typed in another case is stored as listed."""
+
+    def __init__(self, *, choices, **kwargs):
+        self.choices = list(choices)
+        super().__init__(widget=DatalistInput(self.choices), max_length=200, **kwargs)
+
+    def clean(self, value):
+        value = super().clean(value)
+        return next((c for c in self.choices if c.lower() == value.lower()), value)
+
+
 SPEC_PREFIX = "spec__"
 
 
@@ -42,6 +73,8 @@ def spec_fields(category):
             field = forms.DecimalField(label=label, required=required)
         elif kind == "date":
             field = forms.DateField(label=label, required=required, widget=DateInput())
+        elif kind == "choice" and spec.get("widget") == "combo":
+            field = SuggestedChoiceField(label=label, required=required, choices=spec.get("choices", []))
         elif kind == "choice" and spec.get("widget") == "radio":
             choices = [(c, c) for c in spec.get("choices", [])]
             field = forms.ChoiceField(
