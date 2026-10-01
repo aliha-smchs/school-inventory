@@ -88,6 +88,8 @@ Missing items that are later scanned or marked seen become available again autom
 
 Go to **Import**, choose Items, Students & staff, or Loans, and download the example file to see the columns. Nothing changes until you confirm the preview, and a file with any error row is refused as a whole.
 
+For items, the example is an Excel file built from your own categories (all of them, or one you pick): a column for every custom field, named as on the item form (e.g. `RAM (GB)`), drop-down lists for departments, categories and rooms, and a Guide sheet. Custom field columns can also be named by their key (`ram_gb` or `spec:ram_gb`). The preview lists any column that was not imported.
+
 To bulk-edit items: export them (**Items → Export → Excel**), edit the file, and import it back. Rows are matched by their `tag`.
 
 Each new school year, import the student list from your school's student information system. An admin ticks *"Mark people not in this file as inactive"* so that students who have left drop off the lists. Only admins see this option, because it affects borrowers in every department.
