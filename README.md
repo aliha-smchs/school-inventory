@@ -123,7 +123,7 @@ sudo inventory-manage createsuperuser
 The installer:
 
 - creates a system user `inventory` and the folder `/var/lib/it-inventory` (database, uploads, backups);
-- writes the settings to `/etc/it-inventory.env` (see `.env.example` for every option, e.g. `SCHOOL_NAME` shown in the sidebar and `CURRENCY_SYMBOL` for money, default ₱);
+- writes the settings to `/etc/it-inventory.env` (see `.env.example` for every option, e.g. `SCHOOL_NAME` shown in the sidebar and `CURRENCY_SYMBOL` for money, default the UAE dirham sign);
 - sets up the database, the standard departments and categories, and the services;
 - starts the app on **port 80** and a **daily backup** at 18:30.
 

@@ -47,8 +47,9 @@ CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 # server's fixed hostname (e.g. http://inventory) before printing any.
 SITE_URL = env("SITE_URL", "http://localhost:8000").rstrip("/")
 SCHOOL_NAME = env("SCHOOL_NAME", "Our School")
-# Shown in front of money amounts (purchase costs, total value).
-CURRENCY_SYMBOL = env("CURRENCY_SYMBOL", "₱")
+# Shown in front of money amounts (purchase costs, total value). Default: the UAE dirham sign,
+# U+20C3, drawn by static/vendor/fonts/dirham-sign.woff2 since fonts don't have it yet.
+CURRENCY_SYMBOL = env("CURRENCY_SYMBOL", "\u20c3")
 
 DATA_DIR = Path(env("DATA_DIR", BASE_DIR / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
