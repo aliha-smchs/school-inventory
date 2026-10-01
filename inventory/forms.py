@@ -7,7 +7,9 @@ from django.utils.html import format_html, format_html_join
 from accounts.models import Department, Role
 
 from .models import (
+    MONEY,
     OPEN_MAINTENANCE,
+    QTY,
     Attachment,
     Category,
     Condition,
@@ -240,7 +242,7 @@ class ItemForm(forms.ModelForm):
 class InitialStockForm(forms.Form):
     """Optional first delivery when creating a stock item."""
 
-    quantity = forms.DecimalField(label="Quantity on hand", required=False, min_value=0)
+    quantity = forms.DecimalField(label="Quantity on hand", required=False, min_value=0, **QTY)
     lot_number = forms.CharField(label="Lot / batch", required=False, max_length=60)
     expiry_date = forms.DateField(required=False, widget=DateInput())
     location = forms.ModelChoiceField(
@@ -277,7 +279,7 @@ class BulkSerialsForm(forms.Form):
 
 
 class ReceiveStockForm(forms.Form):
-    quantity = forms.DecimalField(min_value=Decimal("0.001"))
+    quantity = forms.DecimalField(min_value=Decimal("0.001"), **QTY)
     lot_number = forms.CharField(label="Lot / batch number", required=False, max_length=60)
     expiry_date = forms.DateField(required=False, widget=DateInput())
     location = forms.ModelChoiceField(
@@ -286,7 +288,7 @@ class ReceiveStockForm(forms.Form):
         label="Stored in",
         empty_label="Not specified",
     )
-    unit_cost = forms.DecimalField(required=False, min_value=0, decimal_places=2)
+    unit_cost = forms.DecimalField(required=False, min_value=0, **MONEY)
     supplier = forms.CharField(required=False, max_length=150)
     note = forms.CharField(required=False, max_length=255)
 
@@ -300,7 +302,7 @@ class ReceiveStockForm(forms.Form):
 
 
 class UseStockForm(forms.Form):
-    quantity = forms.DecimalField(min_value=Decimal("0.001"))
+    quantity = forms.DecimalField(min_value=Decimal("0.001"), **QTY)
     lot = forms.ModelChoiceField(
         queryset=StockLot.objects.none(),
         required=False,
@@ -316,13 +318,16 @@ class UseStockForm(forms.Form):
 
 
 class AdjustLotForm(forms.Form):
-    new_quantity = forms.DecimalField(label="Counted quantity", min_value=0)
+    new_quantity = forms.DecimalField(label="Counted quantity", min_value=0, **QTY)
     note = forms.CharField(required=False, max_length=255)
 
 
 class WriteOffForm(forms.Form):
     quantity = forms.DecimalField(
-        required=False, min_value=Decimal("0.001"), help_text="Leave empty to write off the whole lot."
+        required=False,
+        min_value=Decimal("0.001"),
+        help_text="Leave empty to write off the whole lot.",
+        **QTY,
     )
     note = forms.CharField(label="Reason", max_length=255)
 
@@ -354,7 +359,7 @@ class MaintenanceForm(forms.ModelForm):
 class MaintenanceUpdateForm(forms.Form):
     status = forms.ChoiceField(choices=[(s.value, s.label) for s in OPEN_MAINTENANCE])
     vendor = forms.CharField(required=False, max_length=150)
-    cost = forms.DecimalField(required=False, min_value=0, decimal_places=2)
+    cost = forms.DecimalField(required=False, min_value=0, **MONEY)
     note = forms.CharField(required=False, max_length=500, label="Progress note")
 
 
@@ -366,12 +371,21 @@ class MaintenanceCloseForm(forms.Form):
         ]
     )
     resolution = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), required=False)
-    cost = forms.DecimalField(required=False, min_value=0, decimal_places=2)
+    cost = forms.DecimalField(required=False, min_value=0, **MONEY)
     condition = forms.ChoiceField(choices=[("", "Unchanged")] + list(Condition.choices), required=False)
     completed_on = forms.DateField(initial=date.today, widget=DateInput())
+
+
+MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 
 
 class AttachmentForm(forms.ModelForm):
     class Meta:
         model = Attachment
         fields = ["file", "kind", "title"]
+
+    def clean_file(self):
+        file = self.cleaned_data["file"]
+        if file and file.size > MAX_ATTACHMENT_BYTES:
+            raise forms.ValidationError(f"Files can be at most {MAX_ATTACHMENT_BYTES // 1024 // 1024} MB.")
+        return file

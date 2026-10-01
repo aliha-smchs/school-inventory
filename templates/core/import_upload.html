@@ -17,7 +17,7 @@
     {% if key == "people" %}
       <label for="default_kind">People without a “kind” column are</label>
       <select id="default_kind" name="default_kind">{% for value, label in person_kinds %}<option value="{{ value }}"{% if value == "student" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-      <label><input type="checkbox" name="deactivate_missing"> Mark people who are <em>not</em> in this file as inactive (e.g. students who have left)</label>
+      {% if user.is_superuser %}<label><input type="checkbox" name="deactivate_missing"> Mark people who are <em>not</em> in this file as inactive (e.g. students who have left)</label>{% endif %}
     {% endif %}
     <p class="text-2 small"><a href="{% url 'dataio:sample' key %}">{% icon "download" 14 %} Download an example file</a>{% if key == "items" %} · or <a href="{% url 'inventory:item_export' %}?format=xlsx">export existing items</a>, edit them in Excel and import them back{% endif %}.</p>
     <div class="form-foot"><button type="submit" class="btn">{% icon "upload" 16 %} Upload and preview</button></div>

@@ -110,14 +110,14 @@ def find_line_for_code(*, stocktake, by, code):
     if not code:
         raise InvalidOperation("Scan or type a tag.")
     tag = extract_tag(code)
-    item = (
-        Item.objects.filter(tag__iexact=tag).first()
-        or Item.objects.filter(serial_number__iexact=code).exclude(serial_number="").first()
-    )
+    item = Item.objects.filter(tag__iexact=tag).first()
+    scanned = item.tag if item else code  # don't reveal another department's tag for a serial
+    if item is None:
+        item = Item.objects.filter(serial_number__iexact=code).exclude(serial_number="").first()
     if item is None:
         raise InvalidOperation(f"No item with tag or serial '{code}'.")
     if item.department_id != stocktake.department_id:
-        raise InvalidOperation(f"{item.tag} belongs to another department.")
+        raise InvalidOperation(f"{scanned} belongs to another department.")
     if item.kind == Kind.LICENSE:
         raise InvalidOperation("Licences are not counted in stock-takes.")
     with transaction.atomic():

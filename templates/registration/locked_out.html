@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}Too many attempts{% endblock %}
+{% block bare %}
+<main class="login-page">
+  <div class="card login-card">
+    <div class="brand">{% icon "layers" 34 "logo" %}<span>School Inventory</span></div>
+    <h1>Too many attempts</h1>
+    <p class="text-2" style="margin-top:0">This account is locked for a while after {{ failure_limit }} wrong passwords. Try again later, or ask the inventory administrator to unlock it.</p>
+    <p style="margin:1rem 0 0"><a href="{% url 'login' %}" class="btn block">Back to log in</a></p>
+  </div>
+</main>
+{% endblock %}

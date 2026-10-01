@@ -8,7 +8,7 @@ from django.views.decorators.http import require_GET, require_POST
 from accounts.models import Department, Role
 from accounts.scoping import RoleFlags, get_scoped_object
 from core.dataio.tabular import table_response
-from core.utils import safe_next
+from core.utils import int_param, safe_next
 from inventory.models import Kind, Location
 from inventory.services import InventoryError
 
@@ -199,7 +199,7 @@ def stocktake_scan(request, pk):
             return _scan_result(
                 request, line, f"{line.item.tag} · {line.item.name}: enter the count", ask_count=True
             )
-        location = Location.objects.filter(pk=request.POST.get("found_location") or 0).first()
+        location = Location.objects.filter(pk=int_param(request.POST.get("found_location"))).first()
         services.record_count(line=line, by=request.user, found_location=location)
     except InventoryError as error:
         return _scan_result(request, error=str(error))
@@ -216,7 +216,7 @@ def line_count(request, pk, line_pk):
         if request.POST.get("action") == "clear":
             services.clear_count(line=line, by=request.user)
         else:
-            location = Location.objects.filter(pk=request.POST.get("found_location") or 0).first()
+            location = Location.objects.filter(pk=int_param(request.POST.get("found_location"))).first()
             services.record_count(
                 line=line,
                 by=request.user,

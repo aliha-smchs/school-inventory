@@ -1,3 +1,4 @@
+import time
 import uuid
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from .tabular import TableError, read_table, table_response
 SAMPLES_DIR = settings.BASE_DIR / "samples"
 ALLOWED_SUFFIXES = {".csv", ".xlsx"}
 MAX_PREVIEW_ROWS = 500
+MAX_IMPORT_BYTES = 10 * 1024 * 1024
+IMPORT_FILE_LIFETIME = 24 * 60 * 60  # seconds
 
 
 @require_GET
@@ -44,12 +47,13 @@ def _importer(request, key):
     return importer_cls
 
 
-def _options(key, data):
+def _options(key, data, user):
     if key != "people":
         return {}
     return {
         "default_kind": data.get("default_kind") or PersonKind.STUDENT,
-        "deactivate_missing": data.get("deactivate_missing") == "on",
+        # Deactivating affects borrowers school-wide, beyond any one department.
+        "deactivate_missing": user.is_superuser and data.get("deactivate_missing") == "on",
     }
 
 
@@ -60,8 +64,11 @@ def import_upload(request, key):
         suffix = Path(upload.name).suffix.lower() if upload else ""
         if not upload or suffix not in ALLOWED_SUFFIXES:
             messages.error(request, "Choose a .csv or .xlsx file.")
+        elif upload.size > MAX_IMPORT_BYTES:
+            messages.error(request, f"The file is too large (limit {MAX_IMPORT_BYTES // 1024 // 1024} MB).")
         else:
             settings.IMPORT_DIR.mkdir(parents=True, exist_ok=True)
+            _purge_stale_imports()
             token = uuid.uuid4().hex
             path = settings.IMPORT_DIR / f"{token}{suffix}"
             with open(path, "wb") as handle:
@@ -71,7 +78,7 @@ def import_upload(request, key):
                 "key": key,
                 "path": str(path),
                 "name": upload.name,
-                "options": _options(key, request.POST),
+                "options": _options(key, request.POST, request.user),
             }
             return redirect("dataio:preview", key=key, token=token)
     return render(
@@ -79,6 +86,14 @@ def import_upload(request, key):
         "core/import_upload.html",
         {"importer": importer_cls, "key": key, "person_kinds": PersonKind.choices},
     )
+
+
+def _purge_stale_imports():
+    """Delete uploads that were never confirmed; they can hold students' personal data."""
+    cutoff = time.time() - IMPORT_FILE_LIFETIME
+    for path in settings.IMPORT_DIR.iterdir():
+        if path.is_file() and path.stat().st_mtime < cutoff:
+            path.unlink(missing_ok=True)
 
 
 def import_preview(request, key, token):

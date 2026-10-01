@@ -3,7 +3,7 @@ from decimal import Decimal
 from django import forms
 
 from inventory.forms import DateInput
-from inventory.models import Condition, Location
+from inventory.models import QTY, Condition, Location
 
 from .models import Person
 
@@ -24,7 +24,7 @@ class CheckoutForm(forms.Form):
         label="Room / location",
         empty_label="Select a room",
     )
-    quantity = forms.DecimalField(min_value=Decimal("0.001"), initial=1)
+    quantity = forms.DecimalField(min_value=Decimal("0.001"), initial=1, **QTY)
     due_on = forms.DateField(
         required=False, widget=DateInput(), label="Due back", help_text="Empty = no due date."
     )
@@ -71,8 +71,10 @@ class CheckoutForm(forms.Form):
 
 
 class ReturnForm(forms.Form):
-    returned_quantity = forms.DecimalField(min_value=0, required=False, label="Quantity returned")
-    lost_quantity = forms.DecimalField(min_value=0, required=False, initial=0, label="Lost / not returned")
+    returned_quantity = forms.DecimalField(min_value=0, required=False, label="Quantity returned", **QTY)
+    lost_quantity = forms.DecimalField(
+        min_value=0, required=False, initial=0, label="Lost / not returned", **QTY
+    )
     lost = forms.BooleanField(required=False, label="Not returned — mark as missing")
     condition_in = forms.ChoiceField(
         choices=[("", "Unchanged")] + list(Condition.choices), required=False, label="Condition on return"

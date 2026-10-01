@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from accounts.models import Department, Role
 from accounts.scoping import RoleFlags, get_scoped_object
+from core.utils import int_param
 
 from . import services
 from .filters import ItemFilter
@@ -115,8 +116,9 @@ def item_create(request, kind):
     if not request.user.has_role_anywhere(Role.STAFF):
         raise PermissionDenied
     initial = {}
-    if request.GET.get("copy"):
-        source = get_scoped_object(Item, request.user, Role.STAFF, pk=request.GET["copy"])
+    copy_pk = int_param(request.GET.get("copy"))
+    if copy_pk:
+        source = get_scoped_object(Item, request.user, Role.STAFF, pk=copy_pk)
         initial = {
             f.name: getattr(source, f.name + "_id", None) if f.is_relation else getattr(source, f.name)
             for f in Item._meta.concrete_fields
@@ -211,7 +213,8 @@ def item_edit(request, pk):
 @require_GET
 def spec_fields_partial(request):
     """HTMX: re-render the custom fields when the category changes on the item form."""
-    category = Category.objects.for_user(request.user).filter(pk=request.GET.get("category") or 0).first()
+    category_pk = int_param(request.GET.get("category"))
+    category = Category.objects.for_user(request.user).filter(pk=category_pk).first()
     form = forms.Form()
     form.fields.update(spec_fields(category))
     return render(request, "inventory/_spec_fields.html", {"fields": list(form)})

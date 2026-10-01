@@ -13,7 +13,7 @@ from accounts.models import Department, Role
 from accounts.scoping import get_scoped_object
 from core.dataio.tabular import table_response
 from core.scan import extract_tag
-from core.utils import safe_next
+from core.utils import int_param, safe_next
 from inventory.models import Item, Status
 from inventory.services import InventoryError
 
@@ -36,6 +36,8 @@ def _require_staff(user):
 def checkout_list(request):
     today = timezone.localdate()
     show = request.GET.get("show", "open")
+    if show not in ("open", "overdue", "returned", "all"):
+        show = "open"
     qs = Checkout.objects.for_user(request.user).select_related(
         "item", "item__department", "person", "location", "checked_out_by"
     )
@@ -46,7 +48,7 @@ def checkout_list(request):
     elif show != "all":
         qs = qs.open()
     departments = Department.objects.for_user(request.user).active()
-    department = request.GET.get("department")
+    department = int_param(request.GET.get("department"))
     if department:
         qs = qs.filter(item__department_id=department)
     q = request.GET.get("q", "").strip()
@@ -133,7 +135,7 @@ def checkout_create(request, pk):
     initial = {"due_on": services.default_due_date(item)}
     person = None
     if request.GET.get("person"):
-        person = Person.objects.active().filter(pk=request.GET["person"]).first()
+        person = Person.objects.active().filter(pk=int_param(request.GET["person"])).first()
         initial.update({"person": person, "borrower_type": "person"})
     form = CheckoutForm(request.POST or None, item=item, initial=initial)
     if request.method == "POST":
@@ -186,7 +188,7 @@ def checkout_return(request, pk):
 def lend_lookup(request):
     """From a person's page: scan/type a tag, then go to that item's checkout form."""
     _require_staff(request.user)
-    person = get_object_or_404(Person.objects.for_user(request.user), pk=request.GET.get("person"))
+    person = get_object_or_404(Person.objects.for_user(request.user), pk=int_param(request.GET.get("person")))
     tag = extract_tag(request.GET.get("tag", ""))
     item = Item.objects.for_user(request.user, Role.STAFF).filter(tag__iexact=tag).first()
     if item is None:

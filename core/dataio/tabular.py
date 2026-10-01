@@ -106,13 +106,15 @@ def read_table(path):
     """
     path = str(path)
     if path.lower().endswith(".xlsx"):
+        # Read-only mode parses sheets lazily, so a broken file can fail while iterating too.
         try:
             wb = load_workbook(path, read_only=True, data_only=True)
+            try:
+                raw_rows = list(wb.worksheets[0].iter_rows(values_only=True))
+            finally:
+                wb.close()
         except Exception as error:  # openpyxl raises many types for bad files
             raise TableError(f"Could not read the Excel file: {error}") from None
-        ws = wb.worksheets[0]
-        raw_rows = list(ws.iter_rows(values_only=True))
-        wb.close()
     else:
         with open(path, "rb") as handle:
             data = handle.read()

@@ -12,13 +12,13 @@ from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 
 from accounts.models import Department, Role
-from circulation.models import Person, PersonKind
+from circulation.models import Checkout, Person, PersonKind
 from circulation.services import checkout_item, default_due_date
 from inventory.forms import spec_value
 from inventory.models import (
@@ -28,6 +28,7 @@ from inventory.models import (
     Kind,
     Location,
     Status,
+    StockLot,
     normalize_mac,
     normalize_tag,
 )
@@ -77,7 +78,8 @@ def parse_date(value):
     raise RowError(f"'{value}' is not a date (use YYYY-MM-DD).")
 
 
-def parse_decimal(value, *, allow_negative=False):
+def parse_decimal(value, *, allow_negative=False, field=None):
+    """``field``: the model field the number is stored in, whose size limits it must fit."""
     value = (value or "").strip()
     if not value:
         return None
@@ -88,11 +90,16 @@ def parse_decimal(value, *, allow_negative=False):
         raise RowError(f"'{value}' is not a number.") from None
     if number < 0 and not allow_negative:
         raise RowError(f"'{value}' can't be negative.")
+    if field is not None:
+        try:
+            field.run_validators(int(number) if isinstance(field, models.IntegerField) else number)
+        except ValidationError as error:
+            raise RowError(f"'{value}': {error.messages[0]}") from None
     return number
 
 
-def parse_int(value):
-    number = parse_decimal(value)
+def parse_int(value, *, field=None):
+    number = parse_decimal(value, field=field)
     if number is None:
         return None
     if number != number.to_integral_value():
@@ -338,9 +345,17 @@ class ItemImporter(Importer):
                 attempt(lambda c=column, a=attr: data.__setitem__(a, parse_date(row[c])))
         for column, attr in self.DECIMALS.items():
             if column in row:
-                attempt(lambda c=column, a=attr: data.__setitem__(a, parse_decimal(row[c])))
+                attempt(
+                    lambda c=column, a=attr: data.__setitem__(
+                        a, parse_decimal(row[c], field=Item._meta.get_field(a))
+                    )
+                )
         if "seat_count" in row:
-            attempt(lambda: data.__setitem__("seat_count", parse_int(row["seat_count"])))
+            attempt(
+                lambda: data.__setitem__(
+                    "seat_count", parse_int(row["seat_count"], field=Item._meta.get_field("seat_count"))
+                )
+            )
         if "condition" in row:
             attempt(
                 lambda: data.__setitem__(
@@ -373,7 +388,11 @@ class ItemImporter(Importer):
             data["specs"] = specs
 
         if item is None and kind == Kind.STOCK and row.get("quantity", "").strip():
-            attempt(lambda: data.__setitem__("_quantity", parse_decimal(row["quantity"])))
+            attempt(
+                lambda: data.__setitem__(
+                    "_quantity", parse_decimal(row["quantity"], field=StockLot._meta.get_field("quantity"))
+                )
+            )
             data["_lot_number"] = row.get("lot_number", "").strip()
             attempt(lambda: data.__setitem__("_expiry_date", parse_date(row.get("expiry_date", ""))))
             if category and category.track_expiry and not data.get("_expiry_date"):
@@ -529,6 +548,8 @@ class PersonImporter(Importer):
             seen[key] = result.line
 
     def apply(self, results):
+        if self.options.get("deactivate_missing") and not self.user.is_superuser:
+            raise PermissionDenied
         summary = super().apply(results)
         if self.options.get("deactivate_missing"):
             kinds = {r.data["kind"] for r in results if r.data}
@@ -621,7 +642,9 @@ class CheckoutImporter(Importer):
         due_on = parse_date(row.get("due_on", "")) or default_due_date(item, today=lent_on or today)
         if lent_on and due_on and due_on < lent_on:
             raise RowError(f"Due date {due_on:%d %b %Y} is before the lend date {lent_on:%d %b %Y}.")
-        quantity = parse_decimal(row.get("quantity", "")) or Decimal("1")
+        quantity = parse_decimal(
+            row.get("quantity", ""), field=Checkout._meta.get_field("quantity")
+        ) or Decimal("1")
         result.target = item
         result.data = {
             "item": item,

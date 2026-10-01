@@ -9,6 +9,8 @@ raise an InventoryError subclass whose message is safe to show to the user.
 
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
+from django.core.validators import DecimalValidator
 from django.db import transaction
 from django.utils import timezone
 
@@ -17,6 +19,7 @@ from accounts.scoping import require_role
 
 from .models import (
     OPEN_MAINTENANCE,
+    QTY,
     Condition,
     Item,
     Kind,
@@ -61,6 +64,11 @@ def fmt_qty(value):
 
 def to_quantity(value, *, allow_zero=False):
     quantity = Decimal(str(value))
+    try:
+        # SQLite stores any size, but values beyond the column's limits can't be read back.
+        DecimalValidator(**QTY)(quantity)
+    except ValidationError as error:
+        raise InvalidOperation(error.messages[0]) from None
     if quantity < 0 or (quantity == 0 and not allow_zero):
         raise InvalidOperation("Quantity must be greater than zero.")
     return quantity

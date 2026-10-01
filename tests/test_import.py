@@ -3,6 +3,7 @@ import io
 from datetime import timedelta
 
 import pytest
+from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
@@ -160,7 +161,7 @@ def test_people_upsert_and_deactivate(tmp_path, setup, helpers):
             ["S2", "New", "Student", "9", "9B"],
         ],
     )
-    importer = PersonImporter(setup["it_head"], {"default_kind": "student", "deactivate_missing": True})
+    importer = PersonImporter(setup["admin"], {"default_kind": "student", "deactivate_missing": True})
     results = plan(importer, path)
     assert [r.action for r in results] == ["update", "create"]
     summary = importer.apply(results)
@@ -168,6 +169,22 @@ def test_people_upsert_and_deactivate(tmp_path, setup, helpers):
     stale.refresh_from_db()
     assert existing.class_group == "10A" and Person.objects.filter(external_id="S2").exists()
     assert not stale.is_active and summary["deactivated"] == 1
+
+
+def test_only_admins_can_deactivate_missing_people(client, tmp_path, setup, helpers):
+    stale = helpers.person("S9")
+    path = write_csv(tmp_path, [["external_id", "first_name", "last_name"], ["S1", "A", "B"]])
+    importer = PersonImporter(setup["it_head"], {"default_kind": "student", "deactivate_missing": True})
+    with pytest.raises(PermissionDenied):
+        importer.apply(plan(importer, path))
+    stale.refresh_from_db()
+    assert stale.is_active
+
+    client.force_login(setup["it_head"])
+    upload = SimpleUploadedFile("people.csv", b"external_id,first_name,last_name\nS1,A,B\n")
+    client.post(reverse("dataio:upload", args=["people"]), {"file": upload, "deactivate_missing": "on"})
+    (info,) = [v for k, v in client.session.items() if k.startswith("import-")]
+    assert info["options"]["deactivate_missing"] is False
 
 
 def test_people_duplicate_ids_in_file(tmp_path, setup):

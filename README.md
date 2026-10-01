@@ -57,6 +57,8 @@ The list of students and staff who can borrow is visible to Staff and above.
 
 To add a user, go to **Admin settings → Users → Add**. Set a username and password, then add one or more department memberships at the bottom of the page. Only admins need "Superuser status". Other users never need "Staff status", which is Django's flag for the admin site.
 
+After 5 wrong passwords in a row, an account is locked for 15 minutes (set `LOGIN_FAILURE_LIMIT` and `LOGIN_LOCKOUT_MINUTES` to change this). To unlock it early, delete its row under **Admin settings → Access attempts**, or run `inventory-manage axes_reset_username <username>`.
+
 ## Day-to-day use
 
 - **Find anything.** Scan a label, scan a student card, or type in the box at the top.
@@ -88,7 +90,7 @@ Go to **Import**, choose Items, Students & staff, or Loans, and download the exa
 
 To bulk-edit items: export them (**Items → Export → Excel**), edit the file, and import it back. Rows are matched by their `tag`.
 
-Each new school year, import the student list from your school's student information system. Tick *"Mark people not in this file as inactive"* so that students who have left drop off the lists.
+Each new school year, import the student list from your school's student information system. An admin ticks *"Mark people not in this file as inactive"* so that students who have left drop off the lists. Only admins see this option, because it affects borrowers in every department.
 
 ---
 
