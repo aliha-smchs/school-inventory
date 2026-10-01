@@ -10,6 +10,7 @@
   <a href="{% url 'dataio:upload' 'checkouts' %}" {% if key == "checkouts" %}aria-current="page"{% endif %}>{% icon "arrow-left-right" 16 %} Loans</a>
 </nav>
 <div class="grid-2" style="align-items:start">
+  <div>
   <form method="post" enctype="multipart/form-data" class="card" style="margin:0">{% csrf_token %}
     <div class="card-head"><h2>{% icon "file-up" 20 %} Upload {{ importer.title|lower }}</h2></div>
     <label for="file">Spreadsheet (.xlsx or .csv) <span class="req">*</span></label>
@@ -19,12 +20,29 @@
       <select id="default_kind" name="default_kind">{% for value, label in person_kinds %}<option value="{{ value }}"{% if value == "student" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
       {% if user.is_superuser %}<label><input type="checkbox" name="deactivate_missing"> Mark people who are <em>not</em> in this file as inactive (e.g. students who have left)</label>{% endif %}
     {% endif %}
-    <p class="text-2 small"><a href="{% url 'dataio:sample' key %}">{% icon "download" 14 %} Download an example file</a>{% if key == "items" %} · or <a href="{% url 'inventory:item_export' %}?format=xlsx">export existing items</a>, edit them in Excel and import them back{% endif %}.</p>
+    {% if key == "items" %}
+    <p class="text-2 small">Start from the example file below, or <a href="{% url 'inventory:item_export' %}?format=xlsx">export existing items</a>, edit them in Excel and import them back.</p>
+    {% else %}
+    <p class="text-2 small"><a href="{% url 'dataio:sample' key %}">{% icon "download" 14 %} Download an example file</a>.</p>
+    {% endif %}
     <div class="form-foot"><button type="submit" class="btn">{% icon "upload" 16 %} Upload and preview</button></div>
   </form>
+  {% if key == "items" %}
+  <form method="get" action="{% url 'dataio:sample' 'items' %}" class="card" style="margin:1rem 0 0">
+    <div class="card-head"><h2>{% icon "file-spreadsheet" 20 %} Example file</h2></div>
+    <p class="text-2 small" style="margin-top:0">An Excel file with the columns to fill in, including each category’s custom fields, and drop-down lists for departments, categories and rooms. A Guide sheet explains every column.</p>
+    <label for="example-category">Columns for</label>
+    <select id="example-category" name="category">
+      <option value="">All my categories</option>
+      {% for category in example_categories %}<option value="{{ category.pk }}">{{ category }}</option>{% endfor %}
+    </select>
+    <div class="form-foot"><button type="submit" class="btn secondary">{% icon "download" 16 %} Download example</button></div>
+  </form>
+  {% endif %}
+  </div>
   <section class="card" style="margin:0">
     <div class="card-head"><h2>Columns</h2></div>
-    <p class="muted small" style="margin-top:0">Column names are case-insensitive; spaces become underscores. Extra columns are ignored.</p>
+    <p class="muted small" style="margin-top:0">Column names are case-insensitive; spaces become underscores. Other columns are ignored, and the preview lists them.</p>
     <dl class="facts">{% for name, text in importer.help_columns %}<dt class="mono">{{ name }}</dt><dd class="text-2">{{ text }}</dd>{% endfor %}</dl>
   </section>
 </div>

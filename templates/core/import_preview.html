@@ -21,6 +21,9 @@
 {% elif not to_apply %}
 <p class="flash">{% icon "info" 18 %} Everything in this file is already up to date.</p>
 {% endif %}
+{% for notice in notices %}
+<p class="flash warning">{% icon "triangle-alert" 18 %} {{ notice }}</p>
+{% endfor %}
 {% if results %}
 <section class="card">
   <div class="table-wrap"><table>

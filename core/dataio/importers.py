@@ -21,6 +21,8 @@ from accounts.models import Department, Role
 from circulation.models import Checkout, Person, PersonKind
 from circulation.services import checkout_item, default_due_date
 from inventory.forms import spec_value
+
+from .exporters import READ_ONLY_COLUMNS
 from inventory.models import (
     Category,
     Condition,
@@ -117,8 +119,49 @@ def parse_choice(value, choices, what):
     raise RowError(f"Unknown {what} '{value}'. Use one of: {', '.join(str(k) for k, _ in choices)}.")
 
 
+YES = {"1", "yes", "y", "true", "x"}
+NO = {"0", "no", "n", "false"}
+
+
 def parse_bool(value):
-    return (value or "").strip().lower() in {"1", "yes", "y", "true", "x"}
+    return (value or "").strip().lower() in YES
+
+
+def parse_spec(spec, value):
+    """A cell for one of a category's custom fields, as stored in Item.specs. None means empty."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    kind = spec.get("type", "text")
+    if kind == "number":
+        return spec_value(parse_decimal(value, allow_negative=True))
+    if kind == "date":
+        return parse_date(value).isoformat()
+    if kind == "bool":
+        if value.lower() not in YES | NO:
+            raise RowError(f"'{value}' should be yes or no.")
+        return value.lower() in YES or None
+    if kind == "choice":
+        choices = spec.get("choices", [])
+        match = next((c for c in choices if c.lower() == value.lower()), None)
+        if match is None and spec.get("widget") != "combo":
+            raise RowError(f"'{value}' isn't one of: {', '.join(choices)}.")
+        return match or value
+    if len(value) > 200:
+        raise RowError("is longer than 200 characters.")
+    return value
+
+
+SPEC_COLUMN_PREFIX = "spec:"
+
+
+def spec_label(spec):
+    return spec.get("label") or spec["key"]
+
+
+def column_slug(text):
+    """Compare column names loosely: 'RAM (GB)', 'ram_(gb)' and 'ram-gb' are all 'ram_gb'."""
+    return re.sub(r"[^a-z0-9]+", "_", str(text).lower()).strip("_")
 
 
 # ---------------------------------------------------------------------------
@@ -131,11 +174,13 @@ class Importer:
     key = ""
     title = ""
     required_columns: tuple = ()
+    known_columns: tuple = ()  # other columns are ignored, and the preview says so
     help_columns: list = []
 
     def __init__(self, user, options=None):
         self.user = user
         self.options = options or {}
+        self.notices = []
 
     @classmethod
     def allowed(cls, user):
@@ -160,7 +205,14 @@ class Importer:
                 result.action = "error"
             results.append(result)
         self.check_duplicates(results)
+        self.notices = self.column_notices()
         return results
+
+    def column_notices(self):
+        ignored = [h for h in self.headers if h and h not in self.known_columns]
+        if not ignored:
+            return []
+        return [f"Not imported — unknown column{'s' if len(ignored) > 1 else ''}: {', '.join(ignored)}."]
 
     def check_duplicates(self, results):
         pass
@@ -213,8 +265,37 @@ class ItemImporter(Importer):
         ("purchase_cost, reorder_level, seat_count", "Numbers."),
         ("unit", "Stock unit, e.g. each, box, mL."),
         ("quantity, lot_number, expiry_date", "New stock items only: opening stock."),
-        ("spec:<key>", "Category custom fields, e.g. spec:cas_number."),
+        (
+            "custom fields",
+            "One column per custom field, named as on the item form (e.g. RAM (GB)) or spec:<key>. "
+            "Fill it only for rows whose category has that field.",
+        ),
     ]
+    known_columns = (
+        "tag",
+        "department",
+        "category",
+        "kind",
+        "name",
+        "condition",
+        "location",
+        "serial_number",
+        "mac_address",
+        "manufacturer",
+        "model",
+        "supplier",
+        "notes",
+        "unit",
+        "purchase_date",
+        "expires_on",
+        "purchase_cost",
+        "reorder_level",
+        "seat_count",
+        "quantity",
+        "lot_number",
+        "expiry_date",
+        *READ_ONLY_COLUMNS,
+    )
 
     TEXT = {
         "name": "name",
@@ -243,6 +324,31 @@ class ItemImporter(Importer):
         }
         self.locations = {loc.name.lower(): loc for loc in Location.objects.filter(is_active=True)}
         self.categories = list(Category.objects.active().select_related("department"))
+        self.known_slugs = {column_slug(c) for c in self.known_columns}
+        self._spec_columns = {}  # category pk -> {field key: candidate columns}
+        self.matched_columns = set()  # columns used as a custom field on some row
+        self.skipped_cells = {}  # column -> rows whose category has no such field
+
+    def spec_columns(self, category):
+        """
+        {field key: columns} for the category's custom fields, best match first: spec:<key>,
+        then the bare key, then the field's label. 'spec:' columns may also use the label.
+        """
+        if category.pk not in self._spec_columns:
+            found = {}
+            for spec in category.custom_fields or []:
+                key_slug = column_slug(spec["key"])
+                names = {key_slug, column_slug(spec_label(spec))}
+                ranked = []
+                for column in filter(None, self.headers):
+                    explicit = column.startswith(SPEC_COLUMN_PREFIX)
+                    slug = column_slug(column.removeprefix(SPEC_COLUMN_PREFIX))
+                    if slug in names and (explicit or slug not in self.known_slugs):
+                        ranked.append(((not explicit, slug != key_slug), column))
+                if ranked:
+                    found[spec["key"]] = [column for _, column in sorted(ranked)]
+            self._spec_columns[category.pk] = found
+        return self._spec_columns[category.pk]
 
     def find_category(self, name, department):
         name = name.strip().lower()
@@ -372,20 +478,48 @@ class ItemImporter(Importer):
                 errors.append(f"Unknown location '{name}' — ask an admin to add it first.")
 
         specs = dict(item.specs) if item else {}
-        spec_columns = [c for c in row if c.startswith("spec:")]
-        for column in spec_columns:
-            key = column.removeprefix("spec:").strip()
-            value = row[column].strip()
-            if value:
-                specs[key] = (
-                    spec_value(parse_decimal(value))
-                    if _is_number_spec(category, key) and _numeric(value)
-                    else value
-                )
+        used = set()
+        for spec in (category.custom_fields if category else None) or []:
+            key, label = spec["key"], spec_label(spec)
+            required = spec.get("required") and spec.get("type") != "bool"
+            columns = self.spec_columns(category).get(key)
+            if not columns:
+                if required and item is None:
+                    errors.append(f"{label} is required for {category.name}.")
+                continue
+            used.update(columns)
+            raw = next((v for v in (row.get(c, "").strip() for c in columns) if v), "")
+            if item is not None and raw == _spec_text(specs.get(key)):
+                continue  # unchanged: keep the stored value as it is
+            try:
+                value = parse_spec(spec, raw)
+            except RowError as error:
+                errors.append(f"{label}: {error}")
+                continue
+            if value is not None:
+                specs[key] = value
+            elif required:
+                errors.append(f"{label} is required for {category.name}.")
             else:
                 specs.pop(key, None)
-        if spec_columns:
+        for column in self.headers:
+            if not column.startswith(SPEC_COLUMN_PREFIX) or column in used:
+                continue
+            # A spec:<key> that isn't one of this category's fields (e.g. a field since removed).
+            key = column.removeprefix(SPEC_COLUMN_PREFIX).strip()
+            raw = row.get(column, "").strip()
+            if not raw:
+                specs.pop(key, None)
+            elif raw != _spec_text(specs.get(key)):
+                specs[key] = raw
+        if specs != (item.specs if item else {}):
             data["specs"] = specs
+        if category is not None:
+            self.matched_columns |= used
+            for column in self.headers:
+                extra = column not in self.known_columns and not column.startswith(SPEC_COLUMN_PREFIX)
+                if column and extra and column not in used and row.get(column, "").strip():
+                    self.skipped_cells.setdefault(column, []).append(row["_line"])
 
         if item is None and kind == Kind.STOCK and row.get("quantity", "").strip():
             attempt(
@@ -403,11 +537,12 @@ class ItemImporter(Importer):
             return
 
         if item is not None:
+            labels = {s["key"]: spec_label(s) for s in (category.custom_fields if category else None) or []}
             for attr, value in data.items():
                 current = getattr(item, attr)
                 if attr == "specs":
-                    if current != value:
-                        result.changes.append("specs")
+                    changed = [k for k in {**current, **value} if current.get(k) != value.get(k)]
+                    result.changes.extend(labels.get(k, k) for k in changed)
                 elif _norm(current) != _norm(value):
                     result.changes.append(attr.replace("_", " "))
             if not result.changes:
@@ -427,6 +562,29 @@ class ItemImporter(Importer):
             if result.action == "create" and Item.objects.filter(tag__iexact=tag).exists():
                 result.errors.append(f"Tag {tag} is already used.")
                 result.action = "error"
+
+    def column_notices(self):
+        unknown = [
+            h
+            for h in self.headers
+            if h
+            and h not in self.known_columns
+            and not h.startswith(SPEC_COLUMN_PREFIX)
+            and h not in self.matched_columns
+        ]
+        notices = []
+        if unknown:
+            notices.append(
+                f"Not imported — {', '.join(unknown)}: not an item field or a custom field "
+                "of the categories in this file."
+            )
+        for column, lines in self.skipped_cells.items():
+            if column in self.matched_columns:
+                notices.append(
+                    f"Not imported — {column} on row{'s' if len(lines) > 1 else ''} {_row_list(lines)}: "
+                    "the category of those rows has no such custom field."
+                )
+        return notices
 
     def apply_row(self, result):
         data = {k: v for k, v in result.data.items() if not k.startswith("_")}
@@ -457,15 +615,18 @@ class ItemImporter(Importer):
             )
 
 
-def _numeric(value):
-    return re.fullmatch(r"-?\d+(\.\d+)?", value) is not None
+def _spec_text(value):
+    """A stored spec value as it reads in an exported spreadsheet cell."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    return str(value)
 
 
-def _is_number_spec(category, key):
-    for spec in (category.custom_fields if category else []) or []:
-        if spec.get("key") == key:
-            return spec.get("type") == "number"
-    return False
+def _row_list(lines, limit=10):
+    shown = ", ".join(str(n) for n in lines[:limit])
+    return shown + (f" and {len(lines) - limit} more" if len(lines) > limit else "")
 
 
 def _norm(value):
@@ -497,6 +658,7 @@ class PersonImporter(Importer):
         ("active", "Optional yes/no."),
     ]
     FIELDS = ("first_name", "last_name", "email", "grade", "class_group")
+    known_columns = ("external_id", "kind", *FIELDS, "active")
 
     def plan_row(self, row, result):
         kind_raw = row.get("kind", "").strip()
@@ -601,6 +763,7 @@ class CheckoutImporter(Importer):
         ("due_on", "Optional date. Defaults to the lend date plus the category's loan length."),
         ("note", "Optional."),
     ]
+    known_columns = ("tag", "borrower_id", "borrower_kind", "room", "quantity", "lent_on", "due_on", "note")
 
     @classmethod
     def allowed(cls, user):

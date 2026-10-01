@@ -5,16 +5,21 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.http import FileResponse, Http404
+from django.db.models import Q
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import redirect, render
+from django.utils.text import slugify
 from django.views.decorators.http import require_GET
 
+from accounts.models import Department, Role
 from circulation.models import PersonKind
+from inventory.models import Category, Location
 from inventory.views import filtered_items
 
+from .examples import item_example
 from .exporters import item_table
 from .importers import IMPORTERS, RowError
-from .tabular import TableError, read_table, table_response
+from .tabular import XLSX_TYPE, TableError, read_table, table_response
 
 SAMPLES_DIR = settings.BASE_DIR / "samples"
 ALLOWED_SUFFIXES = {".csv", ".xlsx"}
@@ -32,10 +37,43 @@ def export_items(request):
 
 @require_GET
 def sample_file(request, key):
+    if key == "items":
+        return _item_example(request)
     path = SAMPLES_DIR / f"{key}.csv"
     if key not in IMPORTERS or not path.exists():
         raise Http404
     return FileResponse(open(path, "rb"), as_attachment=True, filename=path.name)
+
+
+def _example_categories(user):
+    """The categories the user can import items into."""
+    return (
+        Category.objects.for_user(user, Role.HEAD)
+        .active()
+        .filter(Q(department__isnull=True) | Q(department__is_active=True))
+        .select_related("department")
+    )
+
+
+def _item_example(request):
+    """An Excel file with a column for each custom field of the user's categories (or of one)."""
+    _importer(request, "items")
+    categories = _example_categories(request.user)
+    departments = Department.objects.for_user(request.user, Role.HEAD).active()
+    filename = "items-example"
+    pk = request.GET.get("category", "")
+    if pk:
+        category = categories.filter(pk=pk).first() if pk.isdigit() else None
+        if category is None:
+            raise Http404
+        categories = [category]
+        if category.department_id:
+            departments = [category.department]
+        filename += f"-{slugify(category.name)}"
+    content = item_example(categories, departments, Location.objects.filter(is_active=True))
+    response = HttpResponse(content, content_type=XLSX_TYPE)
+    response["Content-Disposition"] = f'attachment; filename="{filename}.xlsx"'
+    return response
 
 
 def _importer(request, key):
@@ -84,7 +122,12 @@ def import_upload(request, key):
     return render(
         request,
         "core/import_upload.html",
-        {"importer": importer_cls, "key": key, "person_kinds": PersonKind.choices},
+        {
+            "importer": importer_cls,
+            "key": key,
+            "person_kinds": PersonKind.choices,
+            "example_categories": _example_categories(request.user) if key == "items" else None,
+        },
     )
 
 
@@ -136,6 +179,7 @@ def import_preview(request, key, token):
             "info": info,
             "results": shown,
             "counts": counts,
+            "notices": importer.notices,
             "has_errors": counts.get("error", 0) > 0,
             "to_apply": counts.get("create", 0) + counts.get("update", 0),
             "total": len(results),
