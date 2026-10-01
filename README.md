@@ -4,14 +4,14 @@ A web app for keeping each department's inventory: IT devices, science equipment
 
 - **Departments see only their own items.** Admins see everything.
 - **Three kinds of item.**
-  - **Assets** are tracked one by one, with a tag, serial number, warranty and condition (laptops, microscopes, vans, keys).
+  - **Assets** are tracked one by one, with a tag, serial number, MAC ID and condition (laptops, microscopes, vans, keys).
   - **Stock** is counted by quantity, in lots with expiry dates and a reorder level (reagents, paint, balls, uniforms, textbooks).
   - **Software licences** have a number of seats.
 - **Loans** can go to staff, students or rooms, with due dates and an overdue list. Stock can be lent too, and lost quantities are recorded.
 - **QR labels** for A4 or Letter label sheets, or a Brother label printer. A phone camera opens the item's page; a USB barcode scanner types into the search box.
 - **Stock-takes (audits):** scan or tick items room by room, count stock, then apply the differences.
 - **Maintenance and repairs, disposals, attached files** (photos, invoices, safety data sheets), and a **full change history** for every item.
-- **Reports** (low stock, expiring chemicals, overdue loans, repairs, warranty, licences, key register, disposals, consumption) as web pages, Excel or CSV.
+- **Reports** (low stock, expiring chemicals, overdue loans, repairs, licences, key register, disposals, consumption) as web pages, Excel or CSV.
 - **Spreadsheet import** of items, students/staff and bulk loans, with a preview before anything changes.
 
 ## Try it on your computer

@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -233,15 +234,19 @@ class Item(models.Model):
     manufacturer = models.CharField(max_length=100, blank=True)
     model_number = models.CharField("model", max_length=100, blank=True)
     supplier = models.CharField(max_length=150, blank=True)
-    funding_source = models.CharField(max_length=100, blank=True)
     purchase_date = models.DateField(null=True, blank=True)
     purchase_cost = models.DecimalField(**MONEY, null=True, blank=True)
     notes = models.TextField(blank=True)
 
     # Assets
     serial_number = models.CharField(max_length=100, blank=True, db_index=True)
-    warranty_until = models.DateField(null=True, blank=True)
-    next_service_due = models.DateField(null=True, blank=True)
+    mac_address = models.CharField(
+        "MAC ID",
+        max_length=17,
+        blank=True,
+        db_index=True,
+        help_text="Network (Wi-Fi / Ethernet) address, e.g. 3C:22:FB:1A:2B:4C.",
+    )
 
     # Stock
     unit = models.CharField(max_length=20, blank=True, help_text="e.g. each, box, mL, g, ream")
@@ -353,6 +358,12 @@ class Item(models.Model):
             clash = Item.objects.filter(tag__iexact=self.tag).exclude(pk=self.pk)
             if clash.exists():
                 errors["tag"] = "Another item already uses this tag."
+        if self.mac_address:
+            mac = normalize_mac(self.mac_address)
+            if mac:
+                self.mac_address = mac
+            else:
+                errors["mac_address"] = "Enter 12 hex digits, e.g. 3C:22:FB:1A:2B:4C."
         if errors:
             raise ValidationError(errors)
 
@@ -361,6 +372,8 @@ class Item(models.Model):
             self.tag,
             self.name,
             self.serial_number,
+            self.mac_address,
+            self.mac_address.replace(":", ""),
             self.manufacturer,
             self.model_number,
             self.supplier,
@@ -385,6 +398,14 @@ class Item(models.Model):
 
 def normalize_tag(tag):
     return tag.strip().upper()
+
+
+def normalize_mac(value):
+    """'3c-22-fb-1a-2b-4c', '3C22.FB1A.2B4C' etc. → '3C:22:FB:1A:2B:4C'; None if not a MAC address."""
+    digits = re.sub(r"[\s:.\-]", "", value or "").upper()
+    if not re.fullmatch(r"[0-9A-F]{12}", digits):
+        return None
+    return ":".join(digits[i : i + 2] for i in range(0, 12, 2))
 
 
 def allocate_tag(department):

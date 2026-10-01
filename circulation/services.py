@@ -36,10 +36,22 @@ def default_due_date(item, today=None):
 
 
 def checkout_item(
-    *, item, by, person=None, location=None, quantity=1, due_on=None, note="", condition_out=""
+    *,
+    item,
+    by,
+    person=None,
+    location=None,
+    quantity=1,
+    due_on=None,
+    note="",
+    condition_out="",
+    lent_at=None,
 ):
+    """Lend an item. ``lent_at`` back-dates the loan (loan imports); it defaults to now."""
     if (person is None) == (location is None):
         raise InvalidOperation("Choose exactly one borrower: a person or a location.")
+    if lent_at is not None and lent_at > timezone.now():
+        raise InvalidOperation("The lend date can't be in the future.")
     quantity = to_quantity(quantity)
     with transaction.atomic():
         item = lock_item(item)
@@ -76,6 +88,7 @@ def checkout_item(
             note=note,
             condition_out=condition_out if item.kind == Kind.ASSET else "",
             checked_out_by=by,
+            checked_out_at=lent_at or timezone.now(),
         )
         if item.kind == Kind.STOCK:
             consume_stock(item=item, by=by, quantity=quantity, reason=Reason.LEND, checkout=checkout)

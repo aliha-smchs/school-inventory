@@ -177,7 +177,6 @@ else:
 # Inventory behaviour
 EXPIRY_WARNING_DAYS = int(env("EXPIRY_WARNING_DAYS", 30))
 NOT_SEEN_DAYS = int(env("NOT_SEEN_DAYS", 365))
-WARRANTY_WARNING_DAYS = int(env("WARRANTY_WARNING_DAYS", 60))
 # How to read dates like 03/04/2026 in imported spreadsheets: DMY (3 April) or MDY (4 March).
 IMPORT_DATE_ORDER = env("IMPORT_DATE_ORDER", "DMY").upper()
 

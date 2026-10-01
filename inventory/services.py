@@ -374,11 +374,6 @@ def close_maintenance(*, record, by, outcome, resolution="", cost=None, conditio
             if condition:
                 item.condition = condition
                 changed = True
-            if record.kind == MaintenanceKind.SERVICE and item.next_service_due:
-                # Leave next_service_due for the user to set; clear it only if it is now in the past.
-                if item.next_service_due <= record.completed_on:
-                    item.next_service_due = None
-                    changed = True
             still_out = item.maintenance.filter(status__in=OPEN_MAINTENANCE, out_of_service=True).exists()
             if item.status == Status.IN_REPAIR and not still_out:
                 item.status = Status.AVAILABLE

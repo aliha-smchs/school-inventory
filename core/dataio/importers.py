@@ -8,19 +8,29 @@ with any error cannot be applied.
 
 import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
+from django.utils import timezone
 
 from accounts.models import Department, Role
 from circulation.models import Person, PersonKind
 from circulation.services import checkout_item, default_due_date
 from inventory.forms import spec_value
-from inventory.models import Category, Condition, Item, Kind, Location, Status, normalize_tag
+from inventory.models import (
+    Category,
+    Condition,
+    Item,
+    Kind,
+    Location,
+    Status,
+    normalize_mac,
+    normalize_tag,
+)
 from inventory.services import InventoryError, receive_stock
 
 
@@ -190,8 +200,9 @@ class ItemImporter(Importer):
         ("name", "Required."),
         ("condition", "new, good, fair, poor, broken (assets)."),
         ("location", "Room / location name (must already exist)."),
-        ("serial_number, manufacturer, model, supplier, funding_source, notes", "Text."),
-        ("purchase_date, warranty_until, next_service_due, expires_on", "Dates, YYYY-MM-DD."),
+        ("serial_number, manufacturer, model, supplier, notes", "Text."),
+        ("mac_address", "MAC ID of the device, e.g. 3C:22:FB:1A:2B:4C."),
+        ("purchase_date, expires_on", "Dates, YYYY-MM-DD."),
         ("purchase_cost, reorder_level, seat_count", "Numbers."),
         ("unit", "Stock unit, e.g. each, box, mL."),
         ("quantity, lot_number, expiry_date", "New stock items only: opening stock."),
@@ -204,14 +215,11 @@ class ItemImporter(Importer):
         "manufacturer": "manufacturer",
         "model": "model_number",
         "supplier": "supplier",
-        "funding_source": "funding_source",
         "notes": "notes",
         "unit": "unit",
     }
     DATES = {
         "purchase_date": "purchase_date",
-        "warranty_until": "warranty_until",
-        "next_service_due": "next_service_due",
         "expires_on": "expires_on",
     }
     DECIMALS = {"purchase_cost": "purchase_cost", "reorder_level": "reorder_level"}
@@ -318,6 +326,13 @@ class ItemImporter(Importer):
                 data[attr] = row[column].strip()
         if "name" in data and not data["name"]:
             errors.append("Name can't be empty.")
+        if "mac_address" in row:
+            raw = row["mac_address"].strip()
+            mac = normalize_mac(raw) if raw else ""
+            if mac is None:
+                errors.append(f"'{raw}' is not a MAC ID (12 hex digits, e.g. 3C:22:FB:1A:2B:4C).")
+            else:
+                data["mac_address"] = mac
         for column, attr in self.DATES.items():
             if column in row:
                 attempt(lambda c=column, a=attr: data.__setitem__(a, parse_date(row[c])))
@@ -561,7 +576,8 @@ class CheckoutImporter(Importer):
         ("borrower_kind", "student (default) or staff."),
         ("room", "…or a location name instead of a person."),
         ("quantity", "For stock items. Default 1."),
-        ("due_on", "Optional date. Defaults to the category's loan length."),
+        ("lent_on", "Optional date it was lent, for loans that started earlier. Defaults to today."),
+        ("due_on", "Optional date. Defaults to the lend date plus the category's loan length."),
         ("note", "Optional."),
     ]
 
@@ -598,7 +614,13 @@ class CheckoutImporter(Importer):
             location = Location.objects.filter(name__iexact=room).first()
             if location is None:
                 raise RowError(f"Unknown location '{room}'.")
-        due_on = parse_date(row.get("due_on", "")) or default_due_date(item)
+        today = timezone.localdate()
+        lent_on = parse_date(row.get("lent_on", ""))
+        if lent_on and lent_on > today:
+            raise RowError(f"The lend date {lent_on:%d %b %Y} is in the future.")
+        due_on = parse_date(row.get("due_on", "")) or default_due_date(item, today=lent_on or today)
+        if lent_on and due_on and due_on < lent_on:
+            raise RowError(f"Due date {due_on:%d %b %Y} is before the lend date {lent_on:%d %b %Y}.")
         quantity = parse_decimal(row.get("quantity", "")) or Decimal("1")
         result.target = item
         result.data = {
@@ -608,8 +630,18 @@ class CheckoutImporter(Importer):
             "due_on": due_on,
             "quantity": quantity,
             "note": row.get("note", "").strip(),
+            # A past date starts the loan at the beginning of that day; today means now.
+            "lent_at": (
+                timezone.make_aware(datetime.combine(lent_on, time.min))
+                if lent_on and lent_on < today
+                else None
+            ),
         }
-        result.changes = [f"→ {person or location}" + (f", due {due_on:%d %b %Y}" if due_on else "")]
+        result.changes = [
+            f"→ {person or location}"
+            + (f", lent {lent_on:%d %b %Y}" if lent_on and lent_on < today else "")
+            + (f", due {due_on:%d %b %Y}" if due_on else "")
+        ]
 
     def check_duplicates(self, results):
         seen = {}

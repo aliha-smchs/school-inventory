@@ -8,7 +8,6 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from core.dataio.tabular import table_response
-from inventory.models import MaintenanceKind
 from inventory.templatetags.inventory_tags import qty
 
 from . import queries
@@ -162,44 +161,6 @@ def not_seen(request, today, start, end):
     return headers, rows
 
 
-def warranty(request, today, start, end):
-    headers = ["Tag", "Item", "Department", "Serial", "Warranty until", "Days left"]
-    rows = [
-        (
-            [
-                i.tag,
-                i.name,
-                i.department.code,
-                i.serial_number,
-                i.warranty_until,
-                (i.warranty_until - today).days,
-            ],
-            _item_url(i),
-        )
-        for i in queries.warranty_expiring(request.user, today)
-    ]
-    return headers, rows
-
-
-def service(request, today, start, end):
-    headers = ["Tag", "Item", "Department", "Location", "Service due", "Days"]
-    rows = [
-        (
-            [
-                i.tag,
-                i.name,
-                i.department.code,
-                i.home_location.name if i.home_location else "",
-                i.next_service_due,
-                (i.next_service_due - today).days,
-            ],
-            _item_url(i),
-        )
-        for i in queries.service_due(request.user, today)
-    ]
-    return headers, rows
-
-
 def licences(request, today, start, end):
     headers = ["Tag", "Licence", "Department", "Seats", "In use", "Expires", "Days left"]
     rows = [
@@ -294,13 +255,6 @@ REPORTS = {
         "Assets nobody has checked for a year — candidates for a search.",
         not_seen,
         icon="scan-line",
-    ),
-    "warranty": Report("Warranty ending", "Assets whose warranty ends soon.", warranty, icon="shield-check"),
-    "service": Report(
-        f"{MaintenanceKind.SERVICE.label}s due",
-        "Equipment due for servicing in 30 days.",
-        service,
-        icon="calendar-clock",
     ),
     "licences": Report("Licences expiring", "Software licences expiring soon.", licences, icon="key-round"),
     "keys": Report("Key register", "Keys currently issued.", keys, icon="key"),

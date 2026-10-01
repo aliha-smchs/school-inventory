@@ -78,13 +78,12 @@ class ItemForm(forms.ModelForm):
         "manufacturer",
         "model_number",
         "supplier",
-        "funding_source",
         "purchase_date",
         "purchase_cost",
         "notes",
     ]
     BY_KIND = {
-        Kind.ASSET: ["serial_number", "condition", "warranty_until", "next_service_due"],
+        Kind.ASSET: ["serial_number", "mac_address", "condition"],
         Kind.STOCK: ["unit", "reorder_level"],
         Kind.LICENSE: ["seat_count", "license_key", "expires_on"],
     }
@@ -100,14 +99,12 @@ class ItemForm(forms.ModelForm):
             "manufacturer",
             "model_number",
             "supplier",
-            "funding_source",
             "purchase_date",
             "purchase_cost",
             "notes",
             "serial_number",
+            "mac_address",
             "condition",
-            "warranty_until",
-            "next_service_due",
             "unit",
             "reorder_level",
             "seat_count",
@@ -116,8 +113,6 @@ class ItemForm(forms.ModelForm):
         ]
         widgets = {
             "purchase_date": DateInput(),
-            "warranty_until": DateInput(),
-            "next_service_due": DateInput(),
             "expires_on": DateInput(),
             "notes": forms.Textarea(attrs={"rows": 3}),
         }
@@ -230,7 +225,10 @@ class BulkSerialsForm(forms.Form):
         label="Add several at once",
         required=False,
         widget=forms.Textarea(attrs={"rows": 4, "placeholder": "One serial number per line"}),
-        help_text="Creates one asset per serial number with the details above (tags are generated).",
+        help_text=(
+            "Creates one asset per serial number with the details above. "
+            "Tags are generated; MAC IDs are left empty."
+        ),
     )
 
     prefix = "bulk"

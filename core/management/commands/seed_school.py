@@ -435,7 +435,7 @@ class Command(BaseCommand):
                 model_number="C934",
                 purchase_date=today - timedelta(days=400),
                 purchase_cost=Decimal("14500"),
-                warranty_until=today + timedelta(days=40 if n == 1 else 330),
+                mac_address=f"3C:22:FB:1A:2B:{40 + n:02X}",
                 home_location=loc["Library"],
                 specs={"aue_date": "2031-06-01"},
             )
@@ -446,6 +446,7 @@ class Command(BaseCommand):
             "Laptops",
             "Dell Latitude 5440 (staff)",
             serial_number="DL5440-778",
+            mac_address="F4:A8:0D:62:91:07",
             manufacturer="Dell",
             model_number="Latitude 5440",
             specs={"cpu": "Core i5", "ram_gb": 16, "storage_gb": 512, "storage_type": "SSD"},
@@ -493,7 +494,6 @@ class Command(BaseCommand):
                 f"Compound microscope #{n}",
                 serial_number=f"MIC-{100 + n}",
                 home_location=loc["Biology Lab"],
-                next_service_due=today + timedelta(days=20),
                 specs={"type": "Compound"},
             )
             for n in range(1, 4)
@@ -587,7 +587,6 @@ class Command(BaseCommand):
             serial_number="PR-MK4-5521",
             home_location=loc["Workshop"],
             specs={"filament": "PLA 1.75 mm"},
-            next_service_due=today - timedelta(days=3),
         )
         asset(
             "ART",
@@ -640,7 +639,6 @@ class Command(BaseCommand):
             "Gym machinery",
             "Treadmill LifeFitness",
             home_location=loc["Gym"],
-            next_service_due=today + timedelta(days=10),
         )
         stock(
             "PE",

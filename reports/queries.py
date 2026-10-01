@@ -84,29 +84,6 @@ def not_seen(user, today=None, days=None):
     )
 
 
-def warranty_expiring(user, today=None, days=None):
-    days = settings.WARRANTY_WARNING_DAYS if days is None else days
-    today = _today(today)
-    return (
-        Item.objects.for_user(user)
-        .active()
-        .filter(warranty_until__gte=today, warranty_until__lte=today + timedelta(days=days))
-        .select_related("department")
-        .order_by("warranty_until")
-    )
-
-
-def service_due(user, today=None, days=30):
-    today = _today(today)
-    return (
-        Item.objects.for_user(user)
-        .active()
-        .filter(next_service_due__lte=today + timedelta(days=days))
-        .select_related("department", "home_location")
-        .order_by("next_service_due")
-    )
-
-
 def licences_expiring(user, today=None, days=None):
     days = settings.EXPIRY_WARNING_DAYS if days is None else days
     today = _today(today)

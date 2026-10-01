@@ -1,4 +1,4 @@
-tag,borrower_id,borrower_kind,room,quantity,due_on,note
-IT-00001,S2001,student,,,2027-06-30,1:1 Chromebook
-IT-00002,S2002,student,,,2027-06-30,1:1 Chromebook
-SCI-00001,,,Room 104,,,Class set for lab week
+tag,borrower_id,borrower_kind,room,quantity,lent_on,due_on,note
+IT-00001,S2001,student,,,2026-06-15,2027-06-30,1:1 Chromebook
+IT-00002,S2002,student,,,2026-06-15,2027-06-30,1:1 Chromebook
+SCI-00001,,,Room 104,,,,Class set for lab week

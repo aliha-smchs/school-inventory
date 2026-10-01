@@ -39,7 +39,7 @@ class ItemAdmin(SimpleHistoryAdmin):
 
     list_display = ["tag", "name", "department", "category", "kind", "status"]
     list_filter = ["department", "kind", "status", "category"]
-    search_fields = ["tag", "name", "serial_number"]
+    search_fields = ["tag", "name", "serial_number", "mac_address"]
     readonly_fields = ["status", "kind", "created_by", "created_at", "updated_at", "last_seen_at"]
     inlines = [StockLotInline]
 

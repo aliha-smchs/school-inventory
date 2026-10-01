@@ -118,7 +118,7 @@ def item_create(request, kind):
             f.name: getattr(source, f.name + "_id", None) if f.is_relation else getattr(source, f.name)
             for f in Item._meta.concrete_fields
             if f.name in ItemForm.COMMON + ItemForm.BY_KIND[source.kind]
-            and f.name not in ("tag", "serial_number")
+            and f.name not in ("tag", "serial_number", "mac_address")
         }
         initial.update({f"spec__{k}": v for k, v in source.specs.items()})
         kind = source.kind
@@ -186,6 +186,7 @@ def _create_bulk(form, serials):
         item._state.adding = True
         item.tag = ""
         item.serial_number = serial
+        item.mac_address = ""  # each device has its own; add them one by one afterwards
         item.save()
         created.append(item)
     return created

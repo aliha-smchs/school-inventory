@@ -63,8 +63,7 @@
         <dt>Location</dt><dd>{{ item.home_location|default:"—" }}</dd>
         {% if item.is_asset %}
           {% if item.serial_number %}<dt>Serial number</dt><dd class="mono">{{ item.serial_number }}</dd>{% endif %}
-          {% if item.warranty_until %}<dt>Warranty</dt><dd>until {{ item.warranty_until|date:"M j, Y" }}{% with d=item.warranty_until|days_until %}{% if d < 0 %} <span class="pill">expired</span>{% elif d <= 60 %} <span class="pill warn">ends soon</span>{% endif %}{% endwith %}</dd>{% endif %}
-          {% if item.next_service_due %}<dt>Next service</dt><dd>{{ item.next_service_due|date:"M j, Y" }}{% with d=item.next_service_due|days_until %}{% if d < 0 %} <span class="pill bad">overdue</span>{% endif %}{% endwith %}</dd>{% endif %}
+          {% if item.mac_address %}<dt>MAC ID</dt><dd class="mono">{{ item.mac_address }}</dd>{% endif %}
         {% elif item.is_stock %}
           <dt>On hand</dt><dd><strong>{{ item.current_on_hand|qty }} {{ item.unit }}</strong>{% if item.reorder_level is not None %} <span class="muted">· reorder at {{ item.reorder_level|qty }}</span>{% endif %}</dd>
         {% else %}
@@ -76,7 +75,6 @@
         {% if item.manufacturer or item.model_number %}<dt>Make / model</dt><dd>{{ item.manufacturer }} {{ item.model_number }}</dd>{% endif %}
         {% if item.supplier %}<dt>Supplier</dt><dd>{{ item.supplier }}</dd>{% endif %}
         {% if item.purchase_date or item.purchase_cost %}<dt>Purchased</dt><dd>{{ item.purchase_date|date:"M j, Y" }}{% if item.purchase_cost %}{% if item.purchase_date %} · {% endif %}{{ CURRENCY }}{{ item.purchase_cost|floatformat:"2g" }}{% endif %}</dd>{% endif %}
-        {% if item.funding_source %}<dt>Funding</dt><dd>{{ item.funding_source }}</dd>{% endif %}
         {% if item.notes %}<dt>Notes</dt><dd>{{ item.notes|linebreaksbr }}</dd>{% endif %}
       </dl>
     </section>

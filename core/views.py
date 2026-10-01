@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET
 
 from accounts.models import Role
 from circulation.models import Person
-from inventory.models import Item
+from inventory.models import Item, normalize_mac
 from reports import charts, queries
 
 from .scan import extract_tag
@@ -66,7 +66,7 @@ def tag_redirect(request, tag):
 def scan(request):
     """
     Where the scan box posts to. Tries, in order: a label URL or tag, a serial number,
-    a borrower's ID number; otherwise falls back to a normal item search.
+    a MAC ID, a borrower's ID number; otherwise falls back to a normal item search.
     """
     code = request.GET.get("q", "").strip()
     if not code:
@@ -84,12 +84,16 @@ def scan(request):
     by_serial = list(items.filter(serial_number__iexact=code).exclude(serial_number="")[:2])
     if len(by_serial) == 1:
         return redirect(by_serial[0])
+    mac = normalize_mac(code)
+    by_mac = list(items.filter(mac_address=mac)[:2]) if mac else []
+    if len(by_mac) == 1:
+        return redirect(by_mac[0])
 
     if user.has_role_anywhere(Role.STAFF):
         people = list(Person.objects.for_user(user).filter(external_id__iexact=code)[:2])
         if len(people) == 1:
             return redirect(people[0])
 
-    if not items.search(code).exists() and not by_serial:
+    if not items.search(code).exists() and not by_serial and not by_mac:
         messages.info(request, f"Nothing matched “{code}”.")
     return redirect(f"{reverse('inventory:item_list')}?{urlencode({'q': code})}")
